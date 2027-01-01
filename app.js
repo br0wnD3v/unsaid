@@ -286,7 +286,7 @@
 
   // --- the scene
   const calm = matchMedia('(prefers-reduced-motion:reduce)').matches,
-    narrow = matchMedia('(max-width:1120px)'),
+    narrow = matchMedia('(width <= 1240px), (aspect-ratio <= 7/5)'),
     noise = n => crypto.getRandomValues(new Uint8Array(n));
   const sprays = Scene.still($('#still'));
   Scene.life($('#life'));

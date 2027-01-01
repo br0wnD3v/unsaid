@@ -112,8 +112,10 @@ async function launch({ profile = path.join(CACHE, 'profile'), testMode = true }
   };
   const send = (method, params = {}, sessionId) =>
     new Promise((ok, no) => {
-      wait[++n] = m => (m.error ? no(new Error(method + ': ' + m.error.message)) : ok(m.result));
-      ws.send(JSON.stringify({ id: n, method, params, sessionId }));
+      const id = ++n,
+        late = setTimeout(() => (delete wait[id], no(new Error(method + ': no answer, the window probably closed'))), 20000); // a window that closes mid-question never answers
+      wait[id] = m => (clearTimeout(late), m.error ? no(new Error(method + ': ' + m.error.message)) : ok(m.result));
+      ws.send(JSON.stringify({ id, method, params, sessionId }));
     });
   const targets = async () => (await send('Target.getTargets')).targetInfos;
   const id = await until(

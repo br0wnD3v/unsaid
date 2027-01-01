@@ -82,6 +82,7 @@ You need [Foundry](https://getfoundry.sh), Node 24.7 or newer, and Chromium. Set
 forge test               # the contract
 node test-mishaps.js     # 46 cases: everything that can go wrong, both networks, all three languages
 node test-agents.js      # everything AGENTS.md promises, tried for real
+node test-sizes.js       # the page used by touch on 4 screens, and its layout at 25 window sizes from 280 to 2560px
 node test.js             # the whole loop, approved in the real NoirWallet, on a BNB Chain on your computer
 NET=test node test.js    # the same for the Testnet side
 node test-dress.js       # the wallet in real-network mode with the page's real settings, and no real money
