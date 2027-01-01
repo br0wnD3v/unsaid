@@ -1,0 +1,1159 @@
+@font-face {
+  font-family: Geist;
+  src: url(fonts/geist.woff2) format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: Poppins;
+  src: url(fonts/poppins.woff2) format('woff2');
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: Kai;
+  src: url(fonts/kai.woff2) format('woff2');
+  font-display: swap;
+}
+:root {
+  --night: #560812;
+  --lacquer: #b3161b;
+  --ox: #33050d;
+  --paper: #fff3e4;
+  --rule: #f3cfbd;
+  --blush: #ffb9ae;
+  --gilt: #ffc65c;
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  overflow-x: clip;
+  background: var(--night);
+  scrollbar-color: var(--lacquer) var(--night);
+}
+body {
+  margin: 0;
+  color: var(--paper);
+  font:
+    400 17px/1.55 Geist,
+    'PingFang SC',
+    'Microsoft YaHei',
+    'Noto Sans CJK SC',
+    system-ui,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+h1,
+h2,
+button,
+legend,
+.name,
+.big {
+  font-family: Poppins, Geist, sans-serif;
+  font-weight: 600;
+}
+h1 {
+  font-size: clamp(38px, 4.3vw, 62px);
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+  margin: 0 0 18px;
+  text-wrap: balance;
+}
+h2 {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+p {
+  margin: 0;
+  text-wrap: pretty;
+}
+::selection {
+  background: var(--gilt);
+  color: var(--ox);
+}
+:focus-visible {
+  outline: 3px solid var(--gilt);
+  outline-offset: 3px;
+}
+.scene {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  will-change: transform;
+}
+#life .tie,
+#cat,
+#lantern,
+#lucky {
+  pointer-events: auto;
+}
+#life .tie {
+  cursor: help;
+  outline: none;
+}
+.shade {
+  position: fixed;
+  inset: 0;
+  background: linear-gradient(90deg, #4a0610c4, #4a061000 40%);
+  pointer-events: none;
+}
+header {
+  position: relative;
+  padding: 26px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header svg {
+  width: 56px;
+  height: 52px;
+  margin: -8px -2px 0 -4px;
+  overflow: visible;
+}
+.name {
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.kai {
+  font-family: Kai, 'Kaiti SC', KaiTi, serif;
+  font-size: 23px;
+  color: var(--blush);
+}
+@view-transition {
+  navigation: auto;
+}
+/* the switch between the real network and the test one */
+.net {
+  display: flex;
+  gap: 2px;
+  margin-left: auto;
+  padding: 4px;
+  border-radius: 999px;
+  background: #28040acc;
+}
+.net a {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 15px;
+  border-radius: 999px;
+  color: var(--blush);
+  font:
+    600 14px/1 Poppins,
+    sans-serif;
+  text-decoration: none;
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+.net a:hover {
+  color: var(--paper);
+}
+.net [aria-current] {
+  background: var(--gilt);
+  color: var(--ox);
+}
+[data-net='test'] .net [aria-current] {
+  background: #9fd8b8;
+}
+.note a {
+  color: inherit;
+}
+[data-net='test'] .note {
+  background: #bfe6cf;
+}
+#where {
+  margin-top: 52px;
+  font-size: 14px;
+  color: var(--blush);
+}
+#where a {
+  color: var(--paper);
+}
+#where:empty {
+  display: none;
+}
+main,
+header {
+  width: min(480px, 100% - 40px);
+  margin-left: clamp(20px, 4.6vw, 104px);
+}
+main {
+  position: relative;
+  padding: clamp(24px, 6vh, 68px) 0 72px;
+}
+.lead {
+  font-size: 18.5px;
+  max-width: 44ch;
+}
+
+/* the wish tag hangs from its own bit of branch */
+.twig {
+  display: block;
+  width: calc(100% + 60px);
+  margin: 20px 0 -26px -60px;
+  overflow: visible;
+}
+.tag {
+  position: relative;
+  background: var(--paper);
+  color: var(--ox);
+  padding: 46px 28px 28px;
+  clip-path: polygon(34px 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%, 0 34px);
+  transform-origin: 50% -30px;
+}
+.hang {
+  filter: drop-shadow(0 9px 0 #33050d66);
+  animation: settle 1.5s 0.15s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-origin: 50% -30px;
+}
+.hole {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  width: 20px;
+  height: 20px;
+  margin-left: -10px;
+  border-radius: 50%;
+  background: #8f1219;
+  box-shadow: 0 0 0 5px var(--rule);
+}
+.tag label.ask {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 104px;
+  max-height: 312px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  resize: none;
+  field-sizing: content;
+  font:
+    400 20px/34px Geist,
+    'Kaiti SC',
+    STKaiti,
+    KaiTi,
+    'AR PL UKai CN',
+    sans-serif;
+  color: var(--ox);
+  caret-color: var(--lacquer);
+  background: repeating-linear-gradient(transparent 0 33px, var(--rule) 33px 34px) local;
+}
+textarea::placeholder {
+  color: #8d5a50;
+}
+.tag:has(textarea:focus) {
+  background: #fffaf3;
+}
+#room {
+  display: block;
+  min-height: 22px;
+  color: #a01a20;
+  font-size: 14px;
+}
+.seen {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+  padding: 11px 14px;
+  background: #f9dfcf;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.seen span {
+  flex: none;
+  width: 112px;
+}
+.seen svg {
+  width: 100%;
+  height: 26px;
+}
+.seen path {
+  fill: none;
+  stroke: var(--lacquer);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+fieldset {
+  border: 0;
+  padding: 0;
+  margin: 22px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+legend {
+  padding: 0;
+  margin-bottom: 12px;
+  font-size: 16px;
+}
+legend small {
+  display: block;
+  font:
+    400 14.5px/1.4 Geist,
+    sans-serif;
+}
+.coin {
+  display: block;
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  font-size: 13.5px;
+  line-height: 1.3;
+  padding: 6px 0;
+  border-radius: 10px;
+}
+.coin input {
+  position: absolute;
+  opacity: 0;
+}
+.coin svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 6px;
+  transition: transform 0.35s var(--spring);
+}
+.coin .metal {
+  fill: #d9a48c;
+  transition: fill 0.25s;
+}
+.coin .cut {
+  fill: none;
+  stroke: #a8634f;
+  stroke-width: 2;
+  stroke-linecap: round;
+  transition: stroke 0.25s;
+}
+.coin b {
+  display: block;
+  font:
+    600 19px/1.2 Poppins,
+    sans-serif;
+  letter-spacing: -0.02em;
+}
+.coin:hover svg {
+  transform: translateY(-3px) rotate(-6deg);
+}
+.coin:has(:checked) svg {
+  transform: translateY(-5px) rotate(8deg) scale(1.08);
+}
+.coin:has(:checked) .metal {
+  fill: var(--gilt);
+}
+.coin:has(:checked) .cut {
+  stroke: #a35f0c;
+}
+.coin:has(:focus-visible) {
+  outline: 3px solid var(--lacquer);
+}
+button {
+  font-size: 18px;
+  letter-spacing: -0.01em;
+  min-height: 56px;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    transform 0.15s,
+    background 0.2s,
+    box-shadow 0.15s;
+}
+#go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 22px;
+  background: var(--lacquer);
+  color: var(--paper);
+  box-shadow: 0 5px 0 #6f0c12;
+}
+#go svg {
+  width: 16px;
+  height: 26px;
+  transform-origin: 50% 0;
+}
+#go:hover {
+  background: #c91d22;
+}
+#go:hover svg {
+  animation: flutter 0.8s ease-in-out infinite alternate;
+}
+#go:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #6f0c12;
+}
+#go:disabled {
+  background: #8d5a50;
+  box-shadow: none;
+  cursor: progress;
+}
+#read {
+  background: none;
+  color: var(--paper);
+  padding: 0 26px;
+  box-shadow: inset 0 0 0 2px var(--blush);
+}
+#read:hover {
+  background: var(--paper);
+  color: var(--ox);
+  box-shadow: none;
+}
+#read:disabled {
+  opacity: 0.6;
+}
+.fine {
+  font-size: 14px;
+  line-height: 1.5;
+  margin-top: 16px;
+  color: #6d2a2a;
+}
+.note {
+  background: var(--gilt);
+  color: var(--ox);
+  font-weight: 600;
+  font-size: 14.5px;
+  line-height: 1.35;
+  padding: 9px 14px;
+  margin: -6px 0 16px;
+}
+.note:empty {
+  display: none;
+}
+
+/* tying it: five knots on a string */
+#steps {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  position: relative;
+}
+#steps[hidden] {
+  display: none;
+}
+#steps li {
+  position: relative;
+  padding: 0 0 18px 38px;
+  color: #8d5a50;
+  transition: color 0.3s;
+}
+#steps li::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 3px solid var(--rule);
+  background: var(--paper);
+  z-index: 1;
+  transition: 0.3s var(--spring);
+}
+#steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 8px;
+  bottom: -8px;
+  width: 3px;
+  background: var(--rule);
+}
+#steps .done {
+  color: var(--ox);
+}
+#steps .done::before {
+  background: var(--lacquer);
+  border-color: var(--lacquer);
+  transform: rotate(45deg) scale(0.86);
+  border-radius: 3px;
+}
+#steps .done:not(:last-child)::after {
+  background: var(--lacquer);
+}
+#steps .now {
+  color: var(--ox);
+  font-weight: 600;
+}
+#steps .now::before {
+  border-color: var(--lacquer);
+  animation: pull 1.1s ease-in-out infinite alternate;
+}
+#steps small {
+  display: block;
+  font-weight: 400;
+  font-size: 14.5px;
+}
+#problem {
+  background: #7a0f17;
+  color: var(--paper);
+  padding: 14px 16px;
+  margin-top: 18px;
+}
+#problem:empty,
+#done:empty {
+  display: none;
+}
+#done {
+  padding: 14px 96px 6px 0;
+  font-size: 18px;
+  min-height: 150px;
+}
+#done .big {
+  display: block;
+  font-size: 32px;
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  margin-bottom: 12px;
+  text-wrap: balance;
+}
+#done button {
+  display: block;
+  margin-top: 24px;
+  min-height: 48px;
+  padding: 0 22px;
+  font-size: 16px;
+  background: none;
+  color: var(--lacquer);
+  box-shadow: inset 0 0 0 2px var(--lacquer);
+}
+#done button:hover {
+  background: var(--lacquer);
+  color: var(--paper);
+}
+.seal {
+  position: absolute;
+  right: 26px;
+  bottom: 34px;
+  width: 92px;
+  height: 92px;
+  opacity: 0;
+  transform: rotate(-9deg) scale(2);
+}
+.seal.on {
+  opacity: 1;
+  transform: rotate(-9deg);
+  transition:
+    transform 0.26s 0.25s cubic-bezier(0.5, 0, 0.9, 0.4),
+    opacity 0.08s 0.25s;
+}
+.tied :is(.ask, textarea, #room, .seen, .coins, #go, .fine, #steps) {
+  display: none;
+}
+[data-net='test'] .coins,
+.paid .coins,
+.busy .coins,
+.busy .seen,
+.busy .fine,
+.busy #go {
+  display: none;
+}
+.busy textarea {
+  opacity: 0.5;
+}
+
+#later {
+  margin-top: 44px;
+}
+#later p {
+  margin: 8px 0 18px;
+}
+#mine {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+#mine article {
+  background: var(--paper);
+  color: var(--ox);
+  padding: 18px 22px;
+  overflow-wrap: anywhere;
+  border-top: 6px solid var(--gilt);
+  animation: unroll 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  transform-origin: top;
+}
+#mine article:nth-child(2) {
+  animation-delay: 0.08s;
+}
+#mine div {
+  font-size: 20px;
+  line-height: 1.45;
+}
+#mine small {
+  display: block;
+  margin-top: 8px;
+  font-size: 14px;
+  color: #8d3a38;
+}
+#count {
+  position: fixed;
+  right: 26px;
+  bottom: 20px;
+  font-size: 15px;
+  text-align: right;
+  max-width: 34ch;
+}
+
+/* the living things */
+.cloth {
+  fill: var(--paper);
+  transition: fill 0.2s;
+}
+.mine .cloth {
+  fill: url(#silk);
+}
+.hem {
+  fill: #c22a2c;
+}
+.mine .hem {
+  fill: #a35f0c;
+}
+.ink {
+  fill: none;
+  stroke: #8f1a20;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.sway {
+  transform-origin: 0 0;
+  animation: sway var(--d) var(--w) ease-in-out infinite alternate;
+}
+.tie:is(:hover, :focus-visible) .cloth {
+  fill: var(--gilt);
+}
+.tie.new .sway {
+  animation: settle 1.8s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+#front .c {
+  transform-box: fill-box;
+  transform-origin: center;
+  scale: 0;
+  transition: scale 0.9s var(--spring) calc(var(--w, 0) * 1ms);
+}
+#front .c.on {
+  scale: 1;
+}
+#lucky {
+  cursor: pointer;
+}
+:is(#lucky, .kit, header) :is(.glad, .oh, .yay, .sweat),
+:is(#lucky, header) :is(.shut, .bubble),
+.kit .open,
+:is(.kit, header) :is(.nape, .turned) {
+  display: none;
+}
+#lucky :is(.turned, .rear, .nape, .tail.fore, .armUp, .hearts g) {
+  opacity: 0;
+}
+/* she turns her back: her face slides off one side and the bow comes round the other, with a little hop */
+#lucky :is(.front, .rear, .nape, .coat, .in, .turned, .whisk, .tail, .pin) {
+  transition:
+    transform 0.34s cubic-bezier(0.45, 0, 0.2, 1),
+    opacity 0.1s 0.11s;
+}
+#lucky .spin {
+  transform-origin: 76px 0;
+  transition: transform 0.12s 0.11s;
+}
+#lucky .torso .rear {
+  transform: translateX(56px) scaleX(0.4);
+}
+#lucky .nape {
+  transform: translateX(150px);
+}
+#lucky .tail.fore {
+  transform: translateX(50px) scale(0.6);
+}
+#lucky .tail {
+  transform-origin: 40px 190px;
+}
+#lucky.hide .face {
+  transform: translateX(-210px);
+}
+#lucky.hide :is(.coat, .in, .whisk) {
+  opacity: 0;
+}
+#lucky.hide .whisk {
+  transform: scaleX(0.7);
+}
+#lucky.hide :is(.nape, .turned) {
+  opacity: 1;
+  transform: none;
+}
+#lucky.hide .pin {
+  transform: translateX(-152px);
+}
+#lucky.hide .spin {
+  transform: scaleX(-1);
+}
+#lucky:is(.hide, .peek) .torso .front,
+#lucky:is(.hide, .peek) .tail.back {
+  opacity: 0;
+  transform: translateX(-56px) scaleX(0.4);
+}
+#lucky:is(.hide, .peek) :is(.torso .rear, .tail.fore) {
+  opacity: 1;
+  transform: none;
+}
+#lucky .cat {
+  animation: hop 0.44s ease-out;
+}
+#lucky.hide .cat {
+  animation-name: hop2;
+}
+#lucky .breath {
+  transform-origin: 0 236px;
+  animation: breath 2.8s ease-in-out infinite alternate;
+}
+#lucky .nod {
+  transform-origin: 0 92px;
+  transition: transform 0.45s var(--spring);
+}
+#lucky:hover .nod {
+  transform: rotate(-4deg);
+}
+#lucky.peek .nod {
+  transform: rotate(5deg);
+}
+#lucky .look {
+  transform: translate(var(--ex, 0), var(--ey, 0));
+  transition: transform 0.25s ease-out;
+}
+#lucky.peek .look {
+  transform: translate(-6px, 2px);
+}
+#lucky .open {
+  animation: blink 5.2s infinite;
+}
+.flap {
+  transform-origin: -62px -44px;
+  animation: twitch 7s infinite;
+}
+.r .flap {
+  animation-delay: -2.6s;
+}
+.dangle {
+  transform-origin: 108px -44px;
+  animation: dangle 2.4s ease-in-out infinite alternate;
+}
+.wave {
+  transform-origin: 40px 190px;
+  animation: wave 2.2s ease-in-out infinite alternate;
+}
+#lucky:is(.hide, .peek) .wave {
+  animation-duration: 0.9s;
+}
+#lucky:is(.doze, .hush, .love) .open,
+#lucky:is(.hush, .love, .oops) .lips {
+  display: none;
+}
+#lucky.doze :is(.shut, .bubble),
+#lucky:is(.hush, .love) :is(.glad, .yay),
+#lucky.oops :is(.oh, .sweat) {
+  display: inline;
+}
+#lucky.doze .nod {
+  animation: nod 2.6s ease-in-out infinite alternate;
+}
+.blow {
+  animation: blow 2.6s ease-in-out infinite alternate;
+}
+#lucky .armUp {
+  transform-origin: -50px 120px;
+  transform: translateY(46px) rotate(-22deg);
+  transition:
+    transform 0.5s var(--spring),
+    opacity 0.1s;
+}
+#lucky.hush .armUp {
+  opacity: 1;
+  transform: none;
+}
+#lucky.hush :is(.armL, .paw-1) {
+  opacity: 0;
+}
+.wag {
+  transform-origin: -110px 62px;
+}
+#lucky.hush .wag {
+  animation: wag 0.4s 0.5s ease-in-out 8 alternate;
+}
+#lucky.oops .nod {
+  animation: settle 1.2s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.hearts path {
+  transform-origin: 0 0;
+}
+#lucky.love .hearts g {
+  opacity: 1;
+}
+#lucky.love .hearts path {
+  animation: float 1.3s ease-out both;
+}
+#lucky.love .hearts g:nth-child(2) path {
+  animation-delay: 0.12s;
+}
+#lucky.love .hearts g:nth-child(3) path {
+  animation-delay: 0.24s;
+}
+.sparks path {
+  animation: twinkle 2.6s var(--w) ease-in-out infinite alternate;
+}
+#lucky .warm {
+  opacity: 0.2;
+  transition: opacity 1.4s;
+}
+#life:has(.lit) .warm {
+  opacity: 0.85;
+}
+#lantern .paper {
+  fill: #8f1820;
+  transition: fill 1s;
+}
+#lantern .halo {
+  opacity: 0;
+  transition: opacity 1.2s;
+}
+#lantern.lit .paper {
+  fill: #ffb347;
+}
+#lantern.lit .halo {
+  opacity: 1;
+  animation: flicker 3.4s ease-in-out infinite alternate;
+}
+.swing {
+  transform-origin: 0 -56px;
+  animation: sway 6s ease-in-out infinite alternate;
+  --a: 2deg;
+}
+#cat .rise {
+  transform-origin: 100px 99px;
+  animation: breathe 2.8s ease-in-out infinite alternate;
+}
+#cat .flick {
+  transform-origin: 212px 66px;
+  animation: flick 4.2s ease-in-out infinite alternate;
+}
+#cat .nod {
+  transform-origin: 0 96px;
+  animation: snooze 2.8s ease-in-out infinite alternate;
+}
+.fall {
+  animation: fall var(--t) var(--w) linear infinite;
+  transform: translate(var(--x), -60px);
+}
+.flying {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 74px;
+  z-index: 5;
+  pointer-events: none;
+}
+@keyframes sway {
+  from {
+    transform: rotate(calc(var(--a) * -1));
+  }
+  to {
+    transform: rotate(var(--a));
+  }
+}
+@keyframes settle {
+  0% {
+    transform: rotate(9deg);
+  }
+  25% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: rotate(3.4deg);
+  }
+  75% {
+    transform: rotate(-1.4deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes hop {
+  35% {
+    transform: translateY(-15px) scale(0.97, 1.03);
+  }
+  78% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+}
+@keyframes hop2 {
+  35% {
+    transform: translateY(-15px) scale(0.97, 1.03);
+  }
+  78% {
+    transform: translateY(0) scale(1.03, 0.97);
+  }
+}
+@keyframes breath {
+  to {
+    transform: scale(1.004, 1.014);
+  }
+}
+@keyframes twitch {
+  0%,
+  92%,
+  100% {
+    transform: none;
+  }
+  94% {
+    transform: rotate(-8deg);
+  }
+  96% {
+    transform: rotate(3deg);
+  }
+  98% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes dangle {
+  from {
+    transform: rotate(-7deg);
+  }
+  to {
+    transform: rotate(8deg);
+  }
+}
+@keyframes wave {
+  from {
+    transform: rotate(-4deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@keyframes nod {
+  from {
+    transform: translateY(3px) rotate(2deg);
+  }
+  to {
+    transform: translateY(9px) rotate(5deg);
+  }
+}
+@keyframes blow {
+  from {
+    transform: scale(0.3);
+  }
+  to {
+    transform: scale(1.1);
+  }
+}
+@keyframes wag {
+  from {
+    transform: rotate(-9deg);
+  }
+  to {
+    transform: rotate(11deg);
+  }
+}
+@keyframes float {
+  0% {
+    transform: translateY(16px) scale(0);
+  }
+  30% {
+    transform: translateY(0) scale(1.15);
+  }
+  100% {
+    transform: translateY(-34px) scale(0.9);
+    opacity: 0;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.25;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+@keyframes flick {
+  0%,
+  60% {
+    transform: none;
+  }
+  100% {
+    transform: rotate(-5deg);
+  }
+}
+@keyframes snooze {
+  to {
+    transform: translateY(-3px);
+  }
+}
+@keyframes flutter {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: rotate(14deg);
+  }
+}
+@keyframes blink {
+  0%,
+  95%,
+  100% {
+    transform: none;
+  }
+  97.5% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes breathe {
+  to {
+    transform: scaleY(1.035);
+  }
+}
+@keyframes pull {
+  to {
+    transform: scale(1.35);
+  }
+}
+@keyframes drift {
+  from {
+    opacity: 0;
+    transform: translate(-4px, 8px);
+  }
+  35% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(8px, -16px);
+  }
+}
+@keyframes flicker {
+  0% {
+    opacity: 0.8;
+  }
+  40% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.86;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes unroll {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+}
+@keyframes fall {
+  0% {
+    transform: translate(var(--x), 120px) rotate(0);
+  }
+  100% {
+    transform: translate(calc(var(--x) - 230px), 930px) rotate(560deg);
+  }
+}
+
+@media (max-width: 1120px) {
+  :root {
+    --sky: min(76svh, 780px);
+  }
+  .scene {
+    position: absolute;
+    height: var(--sky);
+  }
+  .shade {
+    position: absolute;
+    width: max(340px, 62%);
+    height: 190px;
+    right: auto;
+    bottom: auto;
+    background: radial-gradient(farthest-side at 0 0, #4a0610f2 50%, #4a061000);
+  }
+  body {
+    background: linear-gradient(#28040a var(--sky), #7a0f17 calc(var(--sky) + 300px));
+  }
+  header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+  }
+  main {
+    padding-top: var(--sky);
+  }
+  main,
+  header {
+    margin-inline: auto;
+    width: min(560px, 100% - 36px);
+  }
+  #count {
+    position: absolute;
+    inset: calc(var(--sky) - 32px) 18px auto;
+    max-width: none;
+    text-align: center;
+    font-size: 14px;
+  }
+  h1 {
+    padding-top: 22px;
+  }
+  .twig {
+    margin-top: 28px;
+  }
+}
+@media (max-width: 420px) {
+  .kai {
+    display: none;
+  }
+  .net a {
+    padding: 0 12px;
+  }
+  .tag {
+    padding-inline: 20px;
+  }
+  .seen {
+    gap: 10px;
+    padding-inline: 12px;
+  }
+  .seen span {
+    width: 98px;
+  }
+  .coin svg {
+    width: 56px;
+    height: 56px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .fall,
+  .flying {
+    display: none;
+  }
+}

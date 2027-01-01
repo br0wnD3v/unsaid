@@ -1,0 +1,6 @@
+[profile.default]
+src = "contract"
+test = "contract"
+out = "out"
+solc = "0.8.28"
+optimizer = true

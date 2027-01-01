@@ -1,0 +1,9 @@
+# wallets, browser data and secrets never leave this computer
+.cache/
+.env
+.env.*
+# build output
+out/
+cache/
+node_modules/
+.vercel/
