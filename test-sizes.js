@@ -1,6 +1,7 @@
 // Small screens to big ones: node test-sizes.js     (about a minute)
 // 1. Uses the whole page by touch on a laptop, a tablet, a phone and a 290px screen. A tap only counts if the right thing is under the finger.
 // 2. Checks the layout at 25 window sizes from 280 to 2560px. Both in all three languages.
+// SITE=https://your.site/ node test-sizes.js does the same on the live site.
 const { spawn } = require('child_process'),
   fs = require('fs'),
   os = require('os'),
@@ -91,7 +92,7 @@ function layout() {
 }
 
 (async () => {
-  const site = await serve(0),
+  const site = process.env.SITE ? { url: process.env.SITE } : await serve(0),
     dir = fs.mkdtempSync(os.tmpdir() + '/sizes-'),
     br = spawn(CHROME, ['--headless=new', '--no-sandbox', '--remote-debugging-port=0', '--user-data-dir=' + dir, 'about:blank'], {
       stdio: ['ignore', 'ignore', 'pipe'],
