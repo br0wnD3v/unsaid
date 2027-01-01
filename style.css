@@ -62,7 +62,6 @@ legend,
 .name,
 .big,
 .ask,
-.net a,
 .guide b,
 summary {
   font-family: Poppins, Geist, var(--cjk), sans-serif;
@@ -90,8 +89,7 @@ ol {
 }
 button,
 .coin,
-summary,
-.net a {
+summary {
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -131,14 +129,13 @@ summary,
   navigation: auto;
 }
 
-/* the top bar: her face, the name, the network and the language */
+/* the top bar: her face, the name and the language */
 main,
 header {
   width: clamp(400px, 33vw, 480px); /* as wide as it can be without reaching the blossom */
   margin-left: clamp(24px, 4.6vw, 104px);
 }
 header {
-  container: bar / inline-size;
   position: relative;
   display: flex;
   align-items: center;
@@ -160,17 +157,6 @@ header > svg {
 .name {
   font-size: 20px;
 }
-/* when the bar runs out of room, the Chinese name goes first, then the English one */
-@container bar (width < 460px) {
-  .kai {
-    display: none;
-  }
-}
-@container bar (width < 356px) {
-  .name {
-    display: none;
-  }
-}
 .kai {
   font:
     400 22px/1 Kai,
@@ -179,37 +165,9 @@ header > svg {
     serif;
   color: var(--blush);
 }
-.net {
-  display: flex;
-  flex: none;
-  margin-left: auto;
-  padding: 2px;
-  border-radius: 999px;
-  background: #28040acc;
-}
-.net a {
-  display: flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  color: var(--blush);
-  font-size: 14px;
-  line-height: 1;
-  text-decoration: none;
-  transition:
-    background 0.2s,
-    color 0.2s;
-}
-.net [aria-current] {
-  background: var(--gilt);
-  color: var(--ox);
-}
-[data-net='test'] .net [aria-current] {
-  background: #9fd8b8;
-}
 .lang {
   position: relative;
+  margin-left: auto;
   display: grid;
   place-items: center;
   flex: none;
@@ -303,9 +261,6 @@ main {
 }
 .note a {
   color: inherit;
-}
-[data-net='test'] .note {
-  background: #bfe6cf;
 }
 .ask {
   display: block;
@@ -611,7 +566,6 @@ button {
 .tied :is(.ask, textarea, #room, .seen, .coins, #go, .fine, #steps) {
   display: none;
 }
-[data-net='test'] .coins,
 .paid .coins,
 .busy .coins,
 .busy #room,
@@ -693,12 +647,6 @@ noscript p {
 
 /* only where there's a real pointer: after a tap, a phone would leave these stuck on */
 @media (hover: hover) {
-  .net a:hover {
-    color: var(--paper);
-  }
-  .net [aria-current]:hover {
-    color: var(--ox);
-  }
   .lang:hover {
     background: #28040a;
   }
@@ -1399,9 +1347,6 @@ noscript p {
   header {
     gap: 8px;
   }
-  .net a {
-    padding: 0 12px;
-  }
   .tag {
     padding-inline: 16px;
   }
@@ -1436,10 +1381,6 @@ noscript p {
     width: 48px;
     height: 45px;
     margin: -4px 0 0 -4px;
-  }
-  .net a {
-    padding: 0 8px;
-    font-size: 13px;
   }
   .seen {
     flex-direction: column;

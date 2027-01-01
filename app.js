@@ -1,36 +1,20 @@
 // Unsaid: write a wish, lock it, and tie it to a tree on BNB Chain.
 (() => {
   'use strict';
-  // Two real networks and a practice tree. A page is one of them from the moment it loads, so they can never mix.
-  const NETS = {
-    main: {
-      chain: '0x38',
+  const T = (location.hostname === 'localhost' && window.UNSAID_TEST) || {}; // only the test robot sets this, and only on this computer
+  const N = {
+      chain: '0x38', // BNB Chain
       node: 'https://bsc-rpc.publicnode.com',
       scan: 'https://bscscan.com',
       tree: '0x10edDAb0c27aAbD531fB0427ACddA6aBa80734d4',
       usdt: '0x55d398326f99059fF775485246999027B3197955',
       zec: 'u1',
-      swaps: true,
+      ...T,
     },
-    test: {
-      chain: '0x61',
-      node: 'https://bsc-testnet-rpc.publicnode.com',
-      scan: 'https://testnet.bscscan.com',
-      tree: '0x10edDAb0c27aAbD531fB0427ACddA6aBa80734d4',
-      zec: 'utest1',
-      swaps: false,
-    }, // NEAR has no test network, so there's no offering here
-    practice: { tree: '' },
-  };
-  const T = (location.hostname === 'localhost' && window.UNSAID_TEST) || {}; // only the test robot sets this, and only on this computer
-  const query = new URLSearchParams(location.search),
-    asked = query.get('net'),
-    NET = NETS[asked] ? asked : document.documentElement.dataset.net || 'main',
-    N = { ...NETS[NET], ...T },
     TREE = N.tree,
-    LIVE = NET !== 'practice',
-    NEAR = 'https://1click.chaindefuser.com/v0/';
-  document.documentElement.dataset.net = NET;
+    NEAR = 'https://1click.chaindefuser.com/v0/',
+    query = new URLSearchParams(location.search),
+    LIVE = !location.search.includes('practice'); // ?practice is the whole thing without a wallet
   const $ = s => document.querySelector(s),
     nap = ms => new Promise(r => setTimeout(r, ms)),
     hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -106,9 +90,8 @@
   const views = list => rpc(list.map(data => ['eth_call', { to: TREE, data }, 'latest']));
 
   async function connect(both) {
-    // the wallet, on the same network as this page
     const { shielded } = await zec('zcash_requestAccounts');
-    if (!shielded.startsWith(N.zec)) throw oops(NET === 'test' ? 'eWalletReal' : 'eWalletTest');
+    if (!shielded.startsWith(N.zec)) throw oops('eTestMode');
     $('#lantern').classList.add('lit');
     if (!both) return { shielded };
     const [from] = await eth('eth_requestAccounts');
@@ -116,20 +99,20 @@
     return { shielded, from };
   }
   async function ready(from, amount) {
-    // checked before anything moves: the tree is there, and this wallet can afford it
+    // checked before anything moves: BNB Chain answers properly, and this wallet can afford it
     const [code, bnb, gas, have] = await rpc([
       ['eth_getCode', TREE, 'latest'],
       ['eth_getBalance', from, 'latest'],
       ['eth_gasPrice'],
-      ...(amount ? [['eth_call', { to: N.usdt, data: '0x70a08231' + pad(from) }, 'latest']] : []),
+      ['eth_call', { to: N.usdt, data: '0x70a08231' + pad(from) }, 'latest'],
     ]);
-    if (code === '0x') throw oops('unplanted');
-    if (amount && BigInt(have) < amount)
+    if (code === '0x') throw oops('eNode');
+    if (BigInt(have) < amount)
       throw oops('eUsdt', {
         have: (Number(BigInt(have) / 10n ** 16n) / 100).toFixed(2),
         need: (Number(amount / 10n ** 16n) / 100).toFixed(2),
       });
-    if (BigInt(bnb) < BigInt(gas) * 700000n) throw oops(NET === 'test' ? 'eBnbTest' : 'eBnb');
+    if (BigInt(bnb) < BigInt(gas) * 700000n) throw oops('eBnb');
   }
 
   // --- the four things the product does
@@ -240,7 +223,7 @@
   }
   const total = async () => {
     const [n] = await views(['0x06661abd']);
-    if (n === '0x') throw oops('unplanted');
+    if (n === '0x') throw oops('eNode');
     return Number(n);
   };
   const ribbons = async (from, to) =>
@@ -409,7 +392,7 @@
     );
     bloom(n);
     tips();
-    say('count', () => (n === 1 ? t('count1') : t('count', { n })));
+    say('count', () => t(n < 10 ? 'countFew' : 'count', { n }));
     return n;
   }
   function drawPractice() {
@@ -467,7 +450,7 @@
     ['wait', 'doze'],
     ['lock', 'hide'],
     ['tie', 'peek'],
-  ].filter(([key]) => NET !== 'test' || !/pay|wait/.test(key));
+  ];
   const step = (key, note) => {
     const i = key === 'done' ? STEPS.length : STEPS.findIndex(s => s[0] === key);
     $('#steps').hidden = false;
@@ -553,7 +536,7 @@
 
   // What's already done for this wish, so trying again never pays twice, even after a reload. Only the payment is kept, never the wish
   let job = {};
-  const SAVED = 'unsaid-' + NET,
+  const SAVED = 'unsaid-main',
     keep = j => {
       job = j;
       $('#form').classList.toggle('paid', !!j.hash);
@@ -594,32 +577,27 @@
       if (!LIVE) return await practise(wish);
       step((at = 'connect'));
       const { shielded, from } = await connect(true);
-      if (N.swaps) {
-        step((at = 'pay'));
-        if (!job.hash) {
-          const q = await quote(from, shielded, offer);
-          keep({ at: Date.now(), q, hash: await sign(from, N.usdt, q.data) });
-        }
-        if (!job.paid) {
-          await paid(job);
-          job.paid = true;
-        }
-        step((at = 'wait'), () => ' ');
-        if (!job.here) {
-          stop = waiting((job.q.timeEstimate || 120) + 200); // NEAR's part, then the ZEC needs about three blocks before it can be spent
-          await arrive(job.q);
-          stop();
-          job.here = true;
-        }
-      } else {
-        await ready(from);
-        if (job.wish !== wish && !(+(await zec('zcash_getBalance')).spendable > 0.0002)) throw oops('eZecTest');
+      step((at = 'pay'));
+      if (!job.hash) {
+        const q = await quote(from, shielded, offer);
+        keep({ at: Date.now(), q, hash: await sign(from, N.usdt, q.data) });
+      }
+      if (!job.paid) {
+        await paid(job);
+        job.paid = true;
+      }
+      step((at = 'wait'), () => ' ');
+      if (!job.here) {
+        stop = waiting((job.q.timeEstimate || 120) + 200); // NEAR's part, then the ZEC needs about three blocks before it can be spent
+        await arrive(job.q);
+        stop();
+        job.here = true;
       }
       step((at = 'lock'));
       if (job.wish !== wish) {
         const locked = await lock(wish);
         outside(bytes(locked.slice(0, 112)));
-        await seal(shielded, wish, N.swaps ? job.q.amountOutFormatted : 0.0001);
+        await seal(shielded, wish, job.q.amountOutFormatted);
         Object.assign(job, { wish, locked });
       }
       step((at = 'tie'));
@@ -628,7 +606,7 @@
       keep({});
       step('done');
       $('#wish').value = '';
-      if (N.swaps) say('note');
+      say('note');
       const n = await until('', () => onTree(mine), 20000, 1500).catch(total);
       await drawTree([n]);
       await celebrate(n); // the public node can be a moment behind
@@ -703,22 +681,20 @@
     },
     async tree() {
       const n = LIVE ? await total() : 0;
-      return { network: NET, address: TREE, count: n, ribbons: await ribbons(Math.max(0, n - 200), n) };
+      return { address: TREE, count: n, ribbons: await ribbons(Math.max(0, n - 200), n) };
     },
   };
   window.unsaid = { ...agents, quote, arrive, lock, seal, hang, read, drawTree };
-  const cost = {
-    main: 'Uses real money: the offering leaves the wallet as USDT and comes back to it as private ZEC.',
-    test: 'Play money only.',
-    practice: 'Practice only: no wallet, no money, and nothing is saved.',
-  }[NET];
+  const cost = LIVE
+    ? 'Uses real money: the offering leaves the wallet as USDT and comes back to it as private ZEC.'
+    : 'Practice only: no wallet, no money, and nothing is saved.';
   for (const [name, description, properties, required, run] of [
     [
       'tie_a_wish',
       `Lock a secret wish and tie it to the public tree. Nobody else can read it, and it can't be taken down. ${cost}`,
       {
         wish: { type: 'string', description: 'The wish, up to 510 bytes' },
-        usdt: { type: 'number', description: 'The offering in USDT, 5.2 if left out. Only used on Mainnet' },
+        usdt: { type: 'number', description: 'The offering in USDT, 5.2 if left out' },
       },
       ['wish'],
       i => agents.wish(i.wish, i.usdt),
@@ -735,14 +711,13 @@
       });
     } catch {} // the browser's own way in for agents (WebMCP), where it has one
 
-  // --- the guide, and what this network needs you to know
+  // --- the guide, and what you need to know before you start
   const link = (to, text) => `<a href="${to}"${to.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
   const links = () => ({
     noir: link('https://zknoir.com', 'NoirWallet'),
     getNoir: link('https://zknoir.com', t('getNoir')),
-    testZec: link('https://zcash-faucet.vercel.app', t('testZec')),
-    testBnb: link('https://www.bnbchain.org/en/testnet-faucet', t('testBnb')),
-    practice: link('?net=practice', t('tryPractice')),
+    code: link('https://github.com/br0wnD3v/unsaid', t('codeLink')),
+    practice: link('?practice', t('tryPractice')),
   });
   const ICONS = [
     '<path d="M9 9h30a3 3 0 0 1 3 3v20H6V12a3 3 0 0 1 3-3Z" fill="#fff3e4"/><path d="M10 13.500h28V29H10z" fill="#c22a2c"/><path d="M2 32h44l-3.500 7h-37z" fill="#ffb9ae"/><path d="M24 15.500c2.500 0 3.500 2.500 2.300 4 1.900-.6 4 .9 3.300 3.200-.8 2.200-3.400 2.200-4.300.7 0 1.900-2.200 3.300-4 1.900-1.700-1.500-.8-3.900 1-4.200-1.900-.2-3-2.600-1.700-4.200 1.200-1.500 3.400-.8 3.400 1.200" fill="#ffc65c"/>',
@@ -751,21 +726,16 @@
   ];
   show.guide = () => {
     const W = WORDS[lang],
-      test = NET === 'test',
       L = links();
-    $('#need').innerHTML = W[test ? 'needTest' : 'need']
+    $('#need').innerHTML = W.need
       .map(
         ([b, p], i) => `<li><svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[i]}</svg><div><b>${b}</b><p>${fill(p, L)}</p></div></li>`,
       )
       .join('');
-    $('#how').innerHTML = W[test ? 'howTest' : 'how'].map(([b, p]) => `<li><b>${b}</b><p>${p}</p></li>`).join('');
-    $('#seeAll').textContent = t(test ? 'seeAllTest' : 'seeAllText');
-    $('#faq').innerHTML = (test ? [W.costTest, ...W.faq.slice(2)] : W.faq)
-      .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
-      .join('');
+    $('#how').innerHTML = W.how.map(([b, p]) => `<li><b>${b}</b><p>${p}</p></li>`).join('');
+    $('#faq').innerHTML = W.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${fill(a, L)}</p></details>`).join('');
   };
   $('#nobody path').setAttribute('d', Scene.script(noise(32), 7, 17, 3));
-  for (const a of document.querySelectorAll('.net a')) if (a.search === '?net=' + NET) a.setAttribute('aria-current', 'page');
   $('.lang select').innerHTML = Object.entries(WORDS)
     .map(([code, w]) => `<option value="${code}" lang="${code}">${w.name}</option>`)
     .join('');
@@ -785,7 +755,6 @@
       ['#outside', 'aria-label', 'marks'],
       ['#nobody', 'aria-label', 'marks'],
       ['#life', 'aria-label', 'scene'],
-      ['.net', 'aria-label', 'netLabel'],
       ['.lang select', 'aria-label', 'langLabel'],
     ])
       $(where).setAttribute(attr, t(key));
@@ -802,20 +771,14 @@
     room();
   }
   say('agents', () => t('agents', { link: link('AGENTS.md', t('agentsLink')) }), true);
-  say('fine', () => t(NET === 'test' ? 'fineTest' : 'fine'));
-  if (NET === 'test') say('note', () => t('noteTest', links()), true);
   if (!LIVE) {
     say('note', () => t('notePractice'));
     drawPractice();
   } else {
-    say(
-      'where',
-      () => t('where', { chain: t(NET === 'test' ? 'chainTest' : 'chainMain'), link: link(`${N.scan}/address/${TREE}`, t('seeIt')) }),
-      true,
-    );
+    say('where', () => t('where', { link: link(`${N.scan}/address/${TREE}`, t('seeIt')) }), true);
     setTimeout(() => {
       if (window.noirwallet) $('#lantern').classList.add('lit');
-      else if (NET === 'main' && !job.hash) say('note', () => t('noWallet', links()), true);
+      else if (!job.hash) say('note', () => t('noWallet', links()), true);
     }, 900); // wallets arrive a moment after the page
     try {
       const j = JSON.parse(localStorage.getItem(SAVED));
@@ -824,9 +787,9 @@
         say('note', () => t('notePaid'));
       }
     } catch {}
-    drawTree().catch(x => {
+    drawTree().catch(() => {
       bloom(0);
-      say('count', () => t(x.key === 'unplanted' ? 'unplanted' : 'offline'));
+      say('count', () => t('offline'));
     });
   }
   paint();

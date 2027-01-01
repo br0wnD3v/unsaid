@@ -1,4 +1,4 @@
-// Hangs a wish with no hands: node test.js      (needs Node 24.7+ and anvil). WAIT=160 node test.js sits through a realistic swap, NET=test node test.js takes the Testnet side of the switch
+// Hangs a wish with no hands: node test.js      (needs Node 24.7+ and anvil). WAIT=160 node test.js sits through a realistic swap
 // Real: NoirWallet approving everything in its own windows, the page, NEAR's price and deposit address, the private ZEC note (ZEC's public test network).
 // Stand-ins: a BNB Chain on this computer running the real USDT contract's code, NEAR's "has it arrived yet" answers, and faucet ZEC playing the part of the swapped money.
 const { launch, serve, useNode, addToken, approve, visit, until, nap, freeZec, CACHE, HERE } = require('./robot.js'),
@@ -7,8 +7,7 @@ const { launch, serve, useNode, addToken, approve, visit, until, nap, freeZec, C
   path = require('path');
 const USDT = '0x55d398326f99059fF775485246999027B3197955',
   STRANGER = '0x000000000000000000000000000000000000beef',
-  WAIT = (+process.env.WAIT || 0) * 1000,
-  TESTNET = process.env.NET === 'test';
+  WAIT = (+process.env.WAIT || 0) * 1000;
 const QUOTE_TO =
   'u1mjxfl7a5t7v39rn7f4w8cqccwepa25gru8sz287v8pcj44yg6wllupmylwq2z3purd4m68n8z5cs6rc7v3p46wclld3j47stw7nngp35jvw38re3wfnj3u2psff9u3ul30696azh4e5ehee2f046qy6l2havwffsf2tappl3ky6e9m47'; // a throwaway real-network address. NEAR won't quote test ones. Nothing is ever paid to it
 const t0 = Date.now(),
@@ -77,15 +76,10 @@ const PRESS = ['Connect', 'Switch', 'Sign', 'Approve', 'Confirm'];
     site = await serve(5173);
     b = await launch();
     await useNode(b, 'BSC Testnet', 'This computer', url);
-    if (!TESTNET) await addToken(b, USDT);
-    const at = site.url + (TESTNET ? '?net=test' : '');
-    const p = await visit(
-      b,
-      at,
-      `window.UNSAID_TEST={node:'${url}',tree:'${tree}'${TESTNET ? '' : `,chain:'0x61',zec:'utest1',quoteTo:'${QUOTE_TO}'`}}`,
-    );
+    await addToken(b, USDT);
+    const p = await visit(b, site.url, `window.UNSAID_TEST={node:'${url}',tree:'${tree}',chain:'0x61',zec:'utest1',quoteTo:'${QUOTE_TO}'}`);
     await p.ev(`localStorage.clear()`);
-    await p.go(at);
+    await p.go(site.url);
     await until('the page', () => p.ev(`!!window.unsaid&&!!window.noirwallet?.zcash`)); // forget anything a broken run left behind
     const ask = async (code, ms = 60000) => {
       await p.ev(
@@ -114,7 +108,7 @@ const PRESS = ['Connect', 'Switch', 'Sign', 'Approve', 'Confirm'];
     must(
       await until(
         'the tree',
-        () => p.ev(`document.querySelectorAll('#ribbons > *').length===1&&/One wish/.test(document.querySelector('#count').textContent)`),
+        () => p.ev(`document.querySelectorAll('#ribbons > *').length===1&&/bloom/.test(document.querySelector('#count').textContent)`),
         8000,
       ),
       'the tree shows the stranger’s ribbon before any wallet is connected',
@@ -148,24 +142,16 @@ const PRESS = ['Connect', 'Switch', 'Sign', 'Approve', 'Confirm'];
     const s = await state();
     fs.writeFileSync(path.join(CACHE, 'windows.json'), JSON.stringify(b.windows, null, 1));
     if (s.problem) throw new Error(`stopped after step ${s.done}: ${s.problem}`);
-    if (TESTNET)
-      must(
-        before === (await usdt(ME)) && !asked && s.done === 3 && /Ribbon 2 is yours/.test(s.says),
-        'Testnet: nothing was paid, all three steps finished, and it says which ribbon is yours',
-      );
-    else
-      must(
-        before - (await usdt(ME)) === 52n * 10n ** 17n && (await usdt(to)) === 52n * 10n ** 17n,
-        'the real wallet paid exactly 5.20 USDT to the deposit address NEAR gave us',
-      );
-    if (!TESTNET) {
-      must(
-        b.windows.filter(w => /BSC Testnet/.test(w)).length >= 2,
-        'the payment and the ribbon were both approved in the wallet’s own BNB windows',
-      );
-      must(asked >= 3, 'it kept waiting through a dropped connection');
-      must(s.done === 5 && /Ribbon 2 is yours/.test(s.says), 'all five steps finished, and it says which ribbon is yours');
-    }
+    must(
+      before - (await usdt(ME)) === 52n * 10n ** 17n && (await usdt(to)) === 52n * 10n ** 17n,
+      'the real wallet paid exactly 5.20 USDT to the deposit address NEAR gave us',
+    );
+    must(
+      b.windows.filter(w => /BSC Testnet/.test(w)).length >= 2,
+      'the payment and the ribbon were both approved in the wallet’s own BNB windows',
+    );
+    must(asked >= 3, 'it kept waiting through a dropped connection');
+    must(s.done === 5 && /Ribbon 2 is yours/.test(s.says), 'all five steps finished, and it says which ribbon is yours');
     must(Number(await rpc('eth_call', { to: tree, data: '0x06661abd' }, 'latest')) === 2, 'the ribbon is on the tree');
     const last = (await rpc('eth_getBlockByNumber', 'latest', false)).transactions[0];
     must(
@@ -175,7 +161,7 @@ const PRESS = ['Connect', 'Switch', 'Sign', 'Approve', 'Confirm'];
     log('    ', `tying it used ${Number((await mined(last)).gasUsed).toLocaleString('en')} gas`);
 
     // the visitor comes back later: a fresh page, nothing remembered
-    await p.go(at);
+    await p.go(site.url);
     await until('the page', () => p.ev(`!!window.unsaid&&!!window.noirwallet?.zcash`));
     await p.ev(`document.querySelector('#read').click()`);
     await approve(b, PRESS, () => p.ev(`!document.querySelector('#read').disabled`), 40000);

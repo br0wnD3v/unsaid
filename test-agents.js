@@ -127,7 +127,7 @@ const must = (ok, what) => {
     const use = (name, input) =>
         `(async()=>{const c=document.modelContext,tool=(await c.getTools()).find(x=>x.name==='${name}');return JSON.stringify(await c.executeTool(tool,${JSON.stringify(input)}))})()`,
       answer = s => JSON.parse(JSON.parse(JSON.parse(s)).content[0].text);
-    const practice = await open('?net=practice');
+    const practice = await open('?practice');
     must(
       (await practice(`document.modelContext.getTools().then(l=>l.map(x=>x.name).sort().join())`)) ===
         'look_at_the_tree,open_my_wishes,tie_a_wish',

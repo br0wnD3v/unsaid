@@ -42,7 +42,7 @@ function layout() {
   }
   for (const e of all('main > *:not(.twig, .guide)'))
     if (shown(e) && Math.abs(e.getBoundingClientRect().left - main.left) > 1) odd.add(`${name(e)} isn’t lined up on the left`);
-  for (const e of all('.name, .kai, .net a, #go span, #read, .ask, .coin b')) {
+  for (const e of all('.name, .kai, #go span, #read, .ask, .coin b')) {
     if (!shown(e)) continue;
     const text = document.createRange();
     text.selectNodeContents(e);
@@ -150,14 +150,14 @@ function layout() {
       },
       must = (ok, what) => ok || odd.push(what);
     const look = async where => odd.push(...(await ev(`(${layout})()`)).map(x => `${where}: ${x}`)),
-      go = async net => {
-        await c('Page.navigate', { url: `${site.url}?net=${net}&lang=${lang}` });
+      go = async mode => {
+        await c('Page.navigate', { url: `${site.url}?${mode}&lang=${lang}` });
         await until(
           'the page',
           () =>
-            ev(
-              `!!window.unsaid && document.documentElement.dataset.net === '${net}' && !!document.querySelector('#count').textContent`,
-            ).catch(() => 0),
+            ev(`!!window.unsaid && location.search === '?${mode}&lang=${lang}' && !!document.querySelector('#count').textContent`).catch(
+              () => 0,
+            ),
           15000,
         );
         await nap(300);
@@ -194,14 +194,12 @@ function layout() {
   }
 
   const everything = async ({ go, look, tap, must, ev, type }) => {
-    await go('main');
+    await go('');
     await tap(`document.querySelector('#wish')`, 'the wish box');
     await type('平安');
     await tap(`document.querySelector('#go')`, 'the button');
     must(await ev(`!!document.querySelector('#problem').innerText`), 'no message without a wallet');
     await look('with an error');
-    await go('test');
-    await look('Testnet');
     await go('practice');
     await tap(`document.querySelector('.new')`, 'the “how it works” link');
     must(Math.abs(await ev(`document.querySelector('#guide').getBoundingClientRect().top`)) < 80, 'the link doesn’t land on the guide');
@@ -225,8 +223,6 @@ function layout() {
     must(await ev(`!!document.querySelector('#mine article div')`), 'the wish didn’t open');
     await look('opened');
     await tap(`document.querySelector('.lang select')`, 'the language button');
-    await tap(`document.querySelectorAll('.net a')[1]`, 'the Testnet switch');
-    await until('Testnet', () => ev(`location.search.includes('net=test')`).catch(() => 0), 5000);
   };
   for (const lang of LANGS) await Promise.all(SCREENS.map(([W, H]) => visit(W, H, lang, everything)));
   console.log(bad ? '' : 'PASS  the whole page works by touch on 4 screens, in 3 languages');

@@ -32,12 +32,7 @@ function world(S) {
     request: async ({ method, params }) =>
       ({
         zcash_requestAccounts: () => ({ shielded: S.wallet || 'u1me' }),
-        zcash_getBalance: () =>
-          S.noZec
-            ? { spendable: '0', available: '0' }
-            : S.small
-              ? { spendable: '0.0101', available: '0.0091' }
-              : { available: '1', spendable: '1' },
+        zcash_getBalance: () => (S.small ? { spendable: '0.0101', available: '0.0091' } : { available: '1', spendable: '1' }),
         zcash_getMaxTransfer: () => ({ maxAmount: S.small ? '0.0091' : '1' }),
         zcash_signMessage: () => (once('rejectKey') ? no() : { signature: 'always the same' }),
         zcash_sendTransaction: () => (once('rejectSeal') ? no() : (did('seal'), 'zhash')),
@@ -105,7 +100,7 @@ function world(S) {
         JSON.parse(o.body).map(({ id, method, params: [p] }) => ({
           id,
           result:
-            S.unplanted && /eth_call|eth_getCode/.test(method)
+            S.blank && /eth_call|eth_getCode/.test(method)
               ? '0x'
               : method === 'eth_getCode'
                 ? '0x60'
@@ -126,7 +121,7 @@ function world(S) {
 }
 const press = (wish = '平安', clicks = 1) =>
   `(async()=>{const w=document.querySelector('#wish'),g=document.querySelector('#go');if(!w.value){w.value=${JSON.stringify(wish)};w.dispatchEvent(new Event('input'))}for(let i=0;i<${clicks};i++)g.click();await new Promise(r=>{const k=()=>g.disabled?requestAnimationFrame(k):r();k()})})()`;
-const look = `({lang:document.documentElement.lang,text:document.body.innerText,guide:[...document.querySelectorAll('#need li,#how li')].length,links:[...document.querySelectorAll('.guide a')].map(a=>a.hostname).join(' '),net:document.documentElement.dataset.net,on:document.querySelector('.net [aria-current]')?.textContent,steps:document.querySelectorAll('#steps li').length,elsewhere:window.ELSEWHERE,offering:document.querySelector('.coins').offsetHeight>0,did:WORLD.log.join(' '),ribbons:WORLD.ribbons.length-1,says:document.querySelector('#problem').textContent,done:document.querySelector('#done').innerText,box:document.querySelector('#wish').value,note:document.querySelector('#note').textContent,count:document.querySelector('#count').textContent,drawn:document.querySelectorAll('#ribbons > *').length})`;
+const look = `({lang:document.documentElement.lang,text:document.body.innerText,guide:[...document.querySelectorAll('#need li,#how li')].length,links:[...document.querySelectorAll('.guide a')].map(a=>a.hostname).join(' '),steps:document.querySelectorAll('#steps li').length,elsewhere:window.ELSEWHERE,offering:document.querySelector('.coins').offsetHeight>0,did:WORLD.log.join(' '),ribbons:WORLD.ribbons.length-1,says:document.querySelector('#problem').textContent,done:document.querySelector('#done').innerText,box:document.querySelector('#wish').value,note:document.querySelector('#note').textContent,count:document.querySelector('#count').textContent,drawn:document.querySelectorAll('#ribbons > *').length})`;
 const FULL = 'pay seal tie';
 // English words that belong in the Chinese page too: names, coins, and the wallet's own menu, which is in English
 const NAMES = /Unsaid|English|AI|NoirWallet|Chrome|USDT|BNB|Chain|ZEC|BscScan|NEAR|Developer Settings|Settings|Testnet Mode/g,
@@ -158,14 +153,14 @@ const CASES = {
     {},
     async t => {
       const s = await t.see();
-      return s.lang === 'en' && s.guide === 8 && /zknoir/.test(s.links) && /What you need/.test(s.text) && /5\.20 USDT/.test(s.text);
-    },
-  ],
-  'on Testnet the guide is about free money, and never asks for an offering': [
-    { net: 'test', wallet: 'utest1me' },
-    async t => {
-      const s = await t.see();
-      return s.guide === 6 && /zcash-faucet/.test(s.links) && /bnbchain/.test(s.links) && !/5\.20/.test(s.text);
+      return (
+        s.lang === 'en' &&
+        s.guide === 8 &&
+        /zknoir/.test(s.links) &&
+        /github/.test(s.links) &&
+        /What you need/.test(s.text) &&
+        /5\.20 USDT/.test(s.text)
+      );
     },
   ],
   'a browser in Simplified Chinese gets Simplified, with no English left over': [
@@ -176,7 +171,7 @@ const CASES = {
     },
   ],
   'a browser in Taiwan or Hong Kong gets Traditional, with no English left over': [
-    { speaks: ['zh-HK', 'en'], net: 'test', wallet: 'utest1me' },
+    { speaks: ['zh-HK', 'en'] },
     async t => {
       const s = await t.see();
       return s.lang === 'zh-Hant' && /有些話/.test(s.text) && !leftover(s.text);
@@ -227,7 +222,7 @@ const CASES = {
       await t.ev(`unsaid.wish('second')`);
       const mine = await t.ev(`unsaid.wishes()`),
         tree = await t.ev(`unsaid.tree()`);
-      return mine.map(w => w.wish).join() === 'second,first' && tree.count === 3 && tree.ribbons.length === 3 && tree.network === 'main';
+      return mine.map(w => w.wish).join() === 'second,first' && tree.count === 3 && tree.ribbons.length === 3;
     },
   ],
   'an agent can read the tree with no wallet, and a silly request costs nothing': [
@@ -240,86 +235,24 @@ const CASES = {
     },
   ],
 
-  // the switch between the two networks
-  'Mainnet is where you start, and the switch says so': [
-    {},
-    async t => {
-      const s = await t.see();
-      return s.net === 'main' && s.on === 'Mainnet' && s.offering;
-    },
-  ],
-  'Testnet: a whole wish with no offering and no payment': [
-    { net: 'test', wallet: 'utest1me', chain: '0xaa36a7' },
-    async t => {
-      const a = await t.see(),
-        b = await t.go();
-      return (
-        a.on === 'Testnet' &&
-        !a.offering &&
-        /play money/.test(a.note) &&
-        b.did === 'switch seal tie' &&
-        b.steps === 3 &&
-        /Ribbon 2 is yours/.test(b.done)
-      );
-    },
-  ],
-  'Testnet with a real-money wallet: stops before anything happens': [
-    { net: 'test', wallet: 'u1me' },
-    async t => {
-      const a = await t.go();
-      return !a.did && /Turn on Testnet Mode/.test(a.says);
-    },
-  ],
-  'Mainnet with a test wallet: stops before anything happens': [
+  // the wrong wallet, or no answer
+  'a wallet in Testnet Mode: stops before anything happens': [
     { wallet: 'utest1me' },
     async t => {
       const a = await t.go();
       return !a.did && /Turn it off/.test(a.says);
     },
   ],
-  'Testnet without test ZEC: says where to get it': [
-    { net: 'test', wallet: 'utest1me', chain: '0x61', noZec: 1 },
-    async t => {
-      const a = await t.go();
-      return !a.did && /test ZEC/.test(a.says);
-    },
-  ],
-  'Testnet without test BNB: says where to get it': [
-    { net: 'test', wallet: 'utest1me', chain: '0x61', bnb: '0x1' },
-    async t => {
-      const a = await t.go();
-      return !a.did && /test BNB/.test(a.says);
-    },
-  ],
-  'Testnet: you reject the last step, and trying again only repeats that step': [
-    { net: 'test', wallet: 'utest1me', chain: '0x61', rejectTie: 1 },
-    async t => {
-      const a = await t.go(),
-        b = await t.go();
-      return a.did === 'seal' && b.did === 'seal tie';
-    },
-  ],
-  'no tree on this network yet: says so, and never pays or ties': [
-    { unplanted: 1 },
+  'BNB Chain answers with nothing: says so, and never pays or ties': [
+    { blank: 1 },
     async t => {
       const a = await t.see(),
         b = await t.go();
-      return /hasn’t been planted/.test(a.count) && !b.did && /hasn’t been planted/.test(b.says);
-    },
-  ],
-  'a payment on Mainnet is never mistaken for one on Testnet': [
-    { swap: ['PROCESSING'] },
-    async t => {
-      await t.go();
-      await t.reload({ net: 'test', wallet: 'utest1me' });
-      const a = await t.see();
-      await t.reload({});
-      const b = await t.see();
-      return !/already paid/.test(a.note) && /already paid/.test(b.note);
+      return /Can’t reach BNB Chain/.test(a.count) && !b.did && /didn’t answer/.test(b.says);
     },
   ],
   'practice: needs no wallet, moves nothing, and contacts nobody': [
-    { net: 'practice', noWallet: 1 },
+    { practice: 1, noWallet: 1 },
     async t => {
       const a = await t.go();
       return !a.did && !a.elsewhere.length && /practice ribbon is up/.test(a.done);
@@ -337,7 +270,7 @@ const CASES = {
     { badAddress: 1 },
     async t => {
       const a = await t.go();
-      return !a.did && /bad address/.test(a.says);
+      return !a.did && /didn’t look right/.test(a.says);
     },
   ],
   'not enough USDT: told before anything moves': [
@@ -453,7 +386,7 @@ const CASES = {
     async t => {
       const a = await t.see(),
         b = await t.go();
-      return a.drawn === 1 && /One wish/.test(a.count) && /NoirWallet/.test(b.says);
+      return a.drawn === 1 && /bloom/.test(a.count) && /NoirWallet/.test(b.says);
     },
   ],
   'BNB Chain can’t be reached: the page says so and doesn’t break': [
@@ -541,7 +474,7 @@ const CASES = {
       const open = async S => {
         if (script) await c('Page.removeScriptToEvaluateOnNewDocument', { identifier: script });
         script = (await c('Page.addScriptToEvaluateOnNewDocument', { source: `(${world})(${JSON.stringify(S)})` })).result.identifier;
-        await c('Page.navigate', { url: site.url + (S.net ? '?net=' + S.net : '') });
+        await c('Page.navigate', { url: site.url + (S.practice ? '?practice' : '') });
         await until('the page', () => ev(`!!window.unsaid`));
         await nap(400);
       };
