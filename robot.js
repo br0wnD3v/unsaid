@@ -47,11 +47,11 @@ function serve(port = 0) {
   const live = Object.fromEntries(
     JSON.parse(fs.readFileSync(path.join(HERE, 'vercel.json'))).headers[0].headers.map(h => [h.key, h.value]),
   );
-  live['Content-Security-Policy'] = live['Content-Security-Policy'].replace('connect-src', 'connect-src http://localhost:*'); // the same rules as on Vercel, plus the chains on this computer
   const type = {
     '.html': 'text/html; charset=utf-8',
     '.css': 'text/css',
     '.js': 'text/javascript',
+    '.md': 'text/markdown; charset=utf-8',
     '.json': 'application/json',
     '.woff2': 'font/woff2',
     '.svg': 'image/svg+xml',
@@ -289,7 +289,7 @@ async function approve(b, buttons, done, ms = 60000) {
           await p.click('Unlock', 3000);
         } else {
           const read = await p.ev(
-            `(()=>{const f=b=>(b.innerText||b.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').toLowerCase(),L=[...document.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled);for(const q of ${JSON.stringify(buttons.map(l => l.toLowerCase()))}){const b=L.find(b=>f(b)===q)||L.find(b=>f(b).startsWith(q));if(b){const t=document.body.innerText;b.click();return t}}return ''})()`,
+            `(()=>{const f=b=>(b.innerText||b.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ').toLowerCase(),L=[...document.querySelectorAll('button,[role=button]')].filter(b=>b.offsetParent&&!b.disabled);for(const q of ${JSON.stringify(buttons.map(l => l.toLowerCase()))}){const b=L.find(b=>f(b)===q)||L.find(b=>f(b).startsWith(q));if(b){const t=document.body.innerText;if(t.length<60)return '';b.click();return t}}return ''})()`,
           );
           if (read) b.windows.push(read.replace(/\s+/g, ' '));
         }

@@ -2,7 +2,7 @@
 
 Write a secret wish, lock it, and tie it to a tree on BNB Chain. Everyone can see the ribbon. Nobody but you can ever read it.
 
-In Chinese, 树洞 means "tree hollow": the place where you whisper what you can't tell anyone.
+In Chinese, 树洞 means "tree hollow": the place where you whisper what you can't tell anyone. The site speaks English, 简体中文 and 繁體中文, and explains everything a first-time visitor needs.
 
 ![A plum tree in blossom with ribbons on its branches, and a cat in a coral robe standing in the lit hollow](screenshot.png)
 
@@ -48,6 +48,10 @@ The switch at the top of the page picks the network. Each one loads as its own p
 
 No wallet? Add `?net=practice` to the address. Practice needs no wallet or money, and contacts nobody.
 
+## AI agents
+
+Agents are welcome. They can click the page, call it with `unsaid.wish('…')`, use its tools where Chrome supports WebMCP, or skip the website and write to the contract. [AGENTS.md](AGENTS.md) explains all of it, and the site serves the same file at `/llms.txt`.
+
 ## Run it
 
 There is no build step and nothing to install. Serve the folder with any web server:
@@ -60,9 +64,15 @@ NoirWallet only talks to `https://` pages and `http://localhost`.
 
 ## Put it on Vercel
 
-Import the repository and deploy. The defaults are right: no framework, no build command. `vercel.json` sets the security headers, and `.vercelignore` keeps everything but the site out of the deployment.
+Import the repository and deploy. The defaults are right: no framework, no build command. `vercel.json` has one security rule, that no outside scripts can run on the page, and `.vercelignore` keeps everything but the site out of the deployment.
 
-Choose the permanent web address before anyone makes a wish, then set it as `HOME` in `app.js`. Every other address, including Vercel's preview links, will then send people there.
+Pick the web address you'll keep before people make wishes. NoirWallet makes a different key for each site, so a wish made at one address can't be opened at another.
+
+## Languages
+
+Every sentence is in `words.js`, in all three languages. The page follows the visitor's browser and remembers their choice. `?lang=zh-Hans` or `?lang=zh-Hant` links straight to one.
+
+The Chinese titles use a brush font, LXGW WenKai TC, cut down to the characters they need. After changing a title, cut it again from `https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@700&text=…`, with every title character and the digits in `text`, and save the result as `fonts/kai.woff2`. A missing character falls back to the reader's own font.
 
 ## Test it
 
@@ -70,20 +80,22 @@ You need [Foundry](https://getfoundry.sh), Node 24.7 or newer, and Chromium. Set
 
 ```bash
 forge test               # the contract
-node test-mishaps.js     # 35 things that can go wrong, such as a rejected payment or a lost connection
+node test-mishaps.js     # 46 cases: everything that can go wrong, both networks, all three languages
+node test-agents.js      # everything AGENTS.md promises, tried for real
 node test.js             # the whole loop, approved in the real NoirWallet, on a BNB Chain on your computer
 NET=test node test.js    # the same for the Testnet side
 node test-dress.js       # the wallet in real-network mode with the page's real settings, and no real money
 ```
 
-The tests download NoirWallet 2.3.2, check its checksum, and make throwaway wallets in `.cache/`. They serve the page with the same security headers as Vercel. NEAR's swap can't be tested without real money, so its answers are scripted here.
+The tests download NoirWallet 2.3.2, check its checksum, and make throwaway wallets in `.cache/`. They serve the page with the same headers as Vercel. NEAR's swap can't be tested without real money, so its answers are scripted here.
 
 ## Files
 
 | File | What it does |
 |---|---|
 | `index.html`, `style.css` | The page |
-| `app.js` | Wallets, payment, locking, the tree, and both networks |
+| `app.js` | Wallets, payment, locking, the tree, both networks, and the way in for agents |
+| `words.js` | Every sentence, in three languages |
 | `scene.js`, `cats.js` | Draw the tree, the ribbons and both cats |
 | `contract/Tree.sol` | The tree. It holds no money, has no owner and can't be changed |
 | `robot.js` | Drives a real browser with the real wallet, for the tests |

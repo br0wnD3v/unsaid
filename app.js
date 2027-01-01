@@ -4,7 +4,6 @@
   // Two real networks and a practice tree. A page is one of them from the moment it loads, so they can never mix.
   const NETS = {
     main: {
-      name: 'BNB Chain',
       chain: '0x38',
       node: 'https://bsc-rpc.publicnode.com',
       scan: 'https://bscscan.com',
@@ -14,7 +13,6 @@
       swaps: true,
     },
     test: {
-      name: 'BNB testnet',
       chain: '0x61',
       node: 'https://bsc-testnet-rpc.publicnode.com',
       scan: 'https://testnet.bscscan.com',
@@ -24,12 +22,9 @@
     }, // NEAR has no test network, so there's no offering here
     practice: { tree: '' },
   };
-  // Wishes only open at the web address where they were made. Once the site has its permanent address, put it here and every other address will send people to it.
-  const HOME = '',
-    local = location.hostname === 'localhost';
-  if (HOME && !local && location.origin !== HOME) location.replace(HOME + location.pathname + location.search);
-  const T = (local && window.UNSAID_TEST) || {}; // only the test robot sets this, and only on this computer
-  const asked = new URLSearchParams(location.search).get('net'),
+  const T = (location.hostname === 'localhost' && window.UNSAID_TEST) || {}; // only the test robot sets this, and only on this computer
+  const query = new URLSearchParams(location.search),
+    asked = query.get('net'),
     NET = NETS[asked] ? asked : document.documentElement.dataset.net || 'main',
     N = { ...NETS[NET], ...T },
     TREE = N.tree,
@@ -39,6 +34,35 @@
   const $ = s => document.querySelector(s),
     nap = ms => new Promise(r => setTimeout(r, ms)),
     hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+
+  // --- words: English, 简体 or 繁體. Your choice is remembered; until then it follows your browser
+  const match = l => (WORDS[l] ? l : /^zh/i.test(l) ? (/hant|tw|hk|mo/i.test(l) ? 'zh-Hant' : 'zh-Hans') : /^en/i.test(l) ? 'en' : null);
+  const chosen = () => {
+    try {
+      return localStorage.getItem('unsaid-lang');
+    } catch {
+      return null;
+    }
+  };
+  let lang = [query.get('lang'), chosen(), ...(navigator.languages || [])].filter(Boolean).map(match).find(Boolean) || 'en';
+  const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''),
+    t = (key, vars) => fill(WORDS[lang][key], vars);
+  const oops = (key, vars, undone) => Object.assign(new Error(key), { key, vars, undone });
+  const explain = x =>
+    x.key
+      ? t(x.key, x.vars)
+      : x.code === 4001 || /reject|denied|cancell?ed/i.test(x.message)
+        ? t('eRejected')
+        : t('eUnknown', { why: String(x.message || x).replace(/[.。]?$/, lang === 'en' ? '.' : '。') });
+  // Whatever is on screen is kept as a way to say it. Changing the language says it all again, and nothing you typed is lost
+  const show = {},
+    say = (id, text, html) => {
+      show[id] = () => {
+        $('#' + id)[html ? 'innerHTML' : 'textContent'] = text ? text() : '';
+      };
+      show[id]();
+    };
+
   const utf = new TextEncoder(),
     MAX = 510,
     pad = v => BigInt(v).toString(16).padStart(64, '0'),
@@ -48,7 +72,7 @@
     for (;;) {
       const v = await fn();
       if (v) return v;
-      if (Date.now() > end) throw new Error(what);
+      if (Date.now() > end) throw oops(what);
       await nap(gap);
     }
   };
@@ -56,33 +80,26 @@
   // --- wallets
   const zec = (method, params) => {
     const w = window.noirwallet?.zcash;
-    if (!w) throw new Error('Open this page in desktop Chrome with NoirWallet installed.');
+    if (!w) throw oops('eNoWallet');
     return w.request(params ? { method, params } : { method });
   }; // params is always a list
   const eth = (method, params = []) => {
     const w = T.ethereum || window.noirwallet?.ethereum || window.ethereum;
-    if (!w) throw new Error('No BNB Chain wallet found.');
+    if (!w) throw oops('eNoBnbWallet');
     return w.request({ method, params });
   };
   const sign = (from, to, data) => eth('eth_sendTransaction', [{ from, to, data }]);
-  const receipt = hash => eth('eth_getTransactionReceipt', [hash]).catch(() => null),
-    undone = m => Object.assign(new Error(m), { undone: true }),
-    refused = 'BNB Chain refused the transaction, so nothing was sent.',
-    slow = 'BNB Chain hasn’t confirmed this yet. Press the button to keep waiting.',
-    unplanted = 'The tree hasn’t been planted on this network yet.';
+  const receipt = hash => eth('eth_getTransactionReceipt', [hash]).catch(() => null);
   const rpc = async calls => {
     // read through a public node, so the tree shows with no wallet, or with one on another network
     if (!calls.length) return [];
-    const L = await (
-      await fetch(N.node, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(calls.map(([method, ...params], id) => ({ jsonrpc: '2.0', id, method, params }))),
-      })
-    ).json();
+    const body = JSON.stringify(calls.map(([method, ...params], id) => ({ jsonrpc: '2.0', id, method, params })));
+    const L = await fetch(N.node, { method: 'POST', headers: { 'content-type': 'application/json' }, body })
+      .then(r => r.json())
+      .catch(() => null);
     return calls.map((_, id) => {
       const r = Array.isArray(L) && L.find(x => x.id === id)?.result;
-      if (!r) throw new Error('BNB Chain didn’t answer. Try again in a moment.');
+      if (!r) throw oops('eNode');
       return r;
     });
   };
@@ -91,12 +108,7 @@
   async function connect(both) {
     // the wallet, on the same network as this page
     const { shielded } = await zec('zcash_requestAccounts');
-    if (!shielded.startsWith(N.zec))
-      throw new Error(
-        NET === 'test'
-          ? 'NoirWallet is on the real networks. Turn on Testnet Mode in its Developer Settings, or switch this page to Mainnet.'
-          : 'NoirWallet is in Testnet Mode. Turn it off in its Developer Settings, or switch this page to Testnet.',
-      );
+    if (!shielded.startsWith(N.zec)) throw oops(NET === 'test' ? 'eWalletReal' : 'eWalletTest');
     $('#lantern').classList.add('lit');
     if (!both) return { shielded };
     const [from] = await eth('eth_requestAccounts');
@@ -111,17 +123,13 @@
       ['eth_gasPrice'],
       ...(amount ? [['eth_call', { to: N.usdt, data: '0x70a08231' + pad(from) }, 'latest']] : []),
     ]);
-    if (code === '0x') throw new Error(unplanted);
+    if (code === '0x') throw oops('unplanted');
     if (amount && BigInt(have) < amount)
-      throw new Error(
-        `This wallet has ${(Number(BigInt(have) / 10n ** 16n) / 100).toFixed(2)} USDT on BNB Chain. This offering needs ${(Number(amount / 10n ** 16n) / 100).toFixed(2)}.`,
-      );
-    if (BigInt(bnb) < BigInt(gas) * 700000n)
-      throw new Error(
-        NET === 'test'
-          ? 'This wallet needs a little test BNB for network fees. It’s free, from the link above.'
-          : 'This wallet needs a little BNB for network fees. A few cents’ worth is plenty.',
-      );
+      throw oops('eUsdt', {
+        have: (Number(BigInt(have) / 10n ** 16n) / 100).toFixed(2),
+        need: (Number(amount / 10n ** 16n) / 100).toFixed(2),
+      });
+    if (BigInt(bnb) < BigInt(gas) * 700000n) throw oops(NET === 'test' ? 'eBnbTest' : 'eBnb');
   }
 
   // --- the four things the product does
@@ -147,11 +155,11 @@
         recipientType: 'DESTINATION_CHAIN',
         deadline: new Date(Date.now() + 36e5).toISOString(),
       }),
-    });
-    const j = await r.json();
-    if (!r.ok) throw new Error('No price right now: ' + (j.message || r.status));
+    }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    if (!r?.ok || !j) throw oops('ePrice');
     const q = j.quote;
-    if (!/^0x[0-9a-fA-F]{40}$/.test(q.depositAddress)) throw new Error('The price service sent a bad address.');
+    if (!/^0x[0-9a-fA-F]{40}$/.test(q.depositAddress)) throw oops('eAddress');
     return {
       depositAddress: q.depositAddress,
       amountOutFormatted: q.amountOutFormatted,
@@ -170,31 +178,26 @@
     for (const end = Date.now() + 120000; ; await nap(1500)) {
       const r = await receipt(hash);
       if (r?.status === '0x1' || /KNOWN|PROCESSING|SUCCESS/.test(await swap(q))) return;
-      if (r) throw undone(refused);
+      if (r) throw oops('eRefused', {}, true);
       if (Date.now() > end)
-        throw (await eth('eth_getTransactionByHash', [hash]).catch(() => 1))
-          ? new Error(slow)
-          : undone('Your payment never reached BNB Chain, so nothing was paid.');
+        throw (await eth('eth_getTransactionByHash', [hash]).catch(() => 1)) ? oops('eSlow') : oops('eVanished', {}, true);
     }
   }
   async function arrive(q) {
     // wait for the swap, then for the wallet to be able to spend it
     await until(
-      'The swap is taking longer than 20 minutes. Press the button to keep waiting. The ZEC will still reach your own wallet.',
+      'eSwapSlow',
       async () => {
         const s = await swap(q);
-        if (s === 'REFUNDED') throw undone('The swap didn’t go through, so your USDT was sent back to your wallet.');
-        if (s === 'FAILED')
-          throw undone(
-            `The swap failed on NEAR’s side. Keep this deposit address, in case you have to ask them about it: ${q.depositAddress}`,
-          );
+        if (s === 'REFUNDED') throw oops('eRefunded', {}, true);
+        if (s === 'FAILED') throw oops('eSwapFailed', { address: q.depositAddress }, true);
         return s === 'SUCCESS';
       },
       12e5,
       6000,
     );
     await until(
-      'The ZEC arrived but isn’t spendable yet. Try again in a few minutes.',
+      'eZecLate',
       async () => {
         const b = await zec('zcash_getBalance');
         return +(b.spendable ?? b.available) >= +q.amountOutFormatted * 0.97;
@@ -237,7 +240,7 @@
   }
   const total = async () => {
     const [n] = await views(['0x06661abd']);
-    if (n === '0x') throw new Error(unplanted);
+    if (n === '0x') throw oops('unplanted');
     return Number(n);
   };
   const ribbons = async (from, to) =>
@@ -255,10 +258,10 @@
     if (await onTree(locked)) return;
     const hash = await sign(from, TREE, '0x3041d3af' + pad(32) + pad(locked.length / 2) + locked + '00000000');
     await until(
-      slow,
+      'eSlow',
       async () => {
         const r = await receipt(hash);
-        if (r && r.status !== '0x1') throw new Error(refused);
+        if (r && r.status !== '0x1') throw oops('eRefused');
         return r || onTree(locked).catch(() => 0);
       },
       120000,
@@ -373,19 +376,25 @@
   $('.coins').insertAdjacentHTML(
     'beforeend',
     [
-      ['5.2', '5.20', 'sounds like “I love you”'],
-      ['8.88', '8.88', 'sounds like “fortune”'],
-      ['18.88', '18.88', 'sounds like “sure fortune”'],
+      ['5.2', '5.20'],
+      ['8.88', '8.88'],
+      ['18.88', '18.88'],
     ]
       .map(
-        ([v, n, t], i) =>
-          `<label class="coin"><input type="radio" name="offer" value="${v}" ${i ? '' : 'checked'}><svg viewBox="0 0 64 64" aria-hidden="true"><path class="metal" fill-rule="evenodd" d="M32 2a30 30 0 1 0 0 60a30 30 0 1 0 0-60ZM24 24h16v16h-16z"/><circle class="cut" cx="32" cy="32" r="25.500"/><path class="cut" d="M21 21h22v22h-22z"/><path class="cut" d="${Scene.script([i, 3, 7, 1], 1, 9, 0)}" transform="translate(27.500 10)"/><path class="cut" d="${Scene.script([i + 1, 5, 2, 9], 1, 9, 0)}" transform="translate(27.500 45.500)"/></svg><b>${n}</b>${t}</label>`,
+        ([v, n], i) =>
+          `<label class="coin"><input type="radio" name="offer" value="${v}" ${i ? '' : 'checked'}><svg viewBox="0 0 64 64" aria-hidden="true"><path class="metal" fill-rule="evenodd" d="M32 2a30 30 0 1 0 0 60a30 30 0 1 0 0-60ZM24 24h16v16h-16z"/><circle class="cut" cx="32" cy="32" r="25.500"/><path class="cut" d="M21 21h22v22h-22z"/><path class="cut" d="${Scene.script([i, 3, 7, 1], 1, 9, 0)}" transform="translate(27.500 10)"/><path class="cut" d="${Scene.script([i + 1, 5, 2, 9], 1, 9, 0)}" transform="translate(27.500 45.500)"/></svg><b>${n}</b><span></span></label>`,
       )
       .join(''),
   );
 
-  const day = at => new Date(at * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+  const day = at => new Date(at * 1000).toLocaleDateString(t('date'), { day: 'numeric', month: 'long', year: 'numeric' }),
     practice = [];
+  const tips = (show.tips = () => {
+    for (const g of $('#ribbons').children)
+      g.querySelector('title').textContent = g.dataset.at
+        ? t('tipRibbon', { n: g.dataset.n, date: day(g.dataset.at) })
+        : t(g.matches('.mine') ? 'tipPractice' : 'tipExample');
+  });
   async function drawTree(mine = []) {
     // ribbons carry marks made from their real locked bytes
     const n = await total(),
@@ -393,13 +402,14 @@
     $('#ribbons').replaceChildren(
       ...L.map(r => {
         const g = Scene.ribbon(r.number - 1, bytes(r.locked.slice(0, 80)), mine.includes(r.number));
-        g.insertAdjacentHTML('afterbegin', `<title>Ribbon ${r.number}, tied on ${day(r.at)}. Locked.</title>`);
+        g.dataset.at = r.at;
+        g.insertAdjacentHTML('afterbegin', '<title></title>');
         return g;
       }),
     );
     bloom(n);
-    $('#count').textContent =
-      n === 1 ? 'One wish on the tree. Each new one makes it bloom.' : `${n} wishes on the tree. Each new one makes it bloom.`;
+    tips();
+    say('count', () => (n === 1 ? t('count1') : t('count', { n })));
     return n;
   }
   function drawPractice() {
@@ -407,12 +417,13 @@
     $('#ribbons').replaceChildren(
       ...Array.from({ length: n + practice.length }, (_, i) => {
         const g = Scene.ribbon(i, practice[i - n]?.b || Scene_example(i), i >= n);
-        g.insertAdjacentHTML('afterbegin', `<title>${i < n ? 'An example ribbon' : 'Your practice ribbon'}. Locked.</title>`);
+        g.insertAdjacentHTML('afterbegin', '<title></title>');
         return g;
       }),
     );
     bloom(practice.length * 6);
-    $('#count').textContent = 'A practice tree with example ribbons.';
+    tips();
+    say('count', () => t('countPractice'));
     return n + practice.length;
   }
   const Scene_example = i => Uint8Array.from({ length: 24 }, (_, k) => (i * 131 + k * 71 + i * k * 17) % 251);
@@ -451,44 +462,48 @@
 
   // --- the page
   const STEPS = [
-    ['connect', 'Connect your wallet', ''],
-    ['pay', 'Pay the offering', ''],
-    ['wait', 'Wait while it crosses over to ZEC', 'doze'],
-    ['lock', 'Lock your wish inside', 'hide'],
-    ['tie', 'Tie the ribbon', 'peek'],
+    ['connect', ''],
+    ['pay', ''],
+    ['wait', 'doze'],
+    ['lock', 'hide'],
+    ['tie', 'peek'],
   ].filter(([key]) => NET !== 'test' || !/pay|wait/.test(key));
   const step = (key, note) => {
     const i = key === 'done' ? STEPS.length : STEPS.findIndex(s => s[0] === key);
     $('#steps').hidden = false;
-    mood(key === 'done' ? 'hush' : STEPS[i][2]);
-    $('#steps').replaceChildren(
-      ...STEPS.map(([, text], k) => {
-        const li = Object.assign(document.createElement('li'), { textContent: text, className: k < i ? 'done' : k === i ? 'now' : '' });
-        if (k === i && note) li.append(Object.assign(document.createElement('small'), { textContent: note }));
-        return li;
-      }),
-    );
+    mood(key === 'done' ? 'hush' : STEPS[i][1]);
+    show.steps = () =>
+      $('#steps').replaceChildren(
+        ...STEPS.map(([id], k) => {
+          const li = Object.assign(document.createElement('li'), {
+            textContent: WORDS[lang].steps[id],
+            className: k < i ? 'done' : k === i ? 'now' : '',
+          });
+          if (k === i && note) li.append(Object.assign(document.createElement('small'), { textContent: note() }));
+          return li;
+        }),
+      );
+    show.steps();
   };
   const waiting = secs => {
     const t0 = Date.now(),
       tick = () => {
         const left = Math.max(0, secs - (Date.now() - t0) / 1000),
-          s = left > 0 ? `${(left / 60) | 0}:${String(left % 60 | 0).padStart(2, '0')}` : 'any moment now';
+          time = `${(left / 60) | 0}:${String(left % 60 | 0).padStart(2, '0')}`;
         const el = $('#steps .now small');
-        if (el) el.textContent = left > 0 ? `About ${s} to go. Nothing to do but look at the moon.` : 'Any moment now.';
-        document.title = left > 0 ? `${s} left, Unsaid` : 'Almost there, Unsaid';
+        if (el) el.textContent = left > 0 ? t('timeLeft', { time }) : t('timeSoon');
+        document.title = left > 0 ? t('tabLeft', { time }) : t('tabSoon');
       };
     tick();
     const id = setInterval(tick, 1000);
     return () => {
       clearInterval(id);
-      document.title = 'Unsaid';
+      document.title = t('title');
     };
   };
   const room = () => {
     const left = MAX - utf.encode($('#wish').value).length;
-    $('#room').textContent =
-      left < 0 ? 'That’s too long to lock. Shorten it a little.' : left < 90 ? `Room for about ${left} more letters.` : '';
+    $('#room').textContent = left < 0 ? t('tooLong') : left < 90 ? t('roomLeft', { n: lang === 'en' ? left : Math.floor(left / 3) }) : ''; // a Chinese character takes three of them
     return left;
   };
   let quiet;
@@ -517,21 +532,21 @@
   const celebrate = async n => {
     // the ribbon flies, the tag turns over, and the seal comes down
     await flyTo(n);
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Write another wish' });
-    b.onclick = () => {
-      $('#form').classList.remove('tied');
-      $('.seal').classList.remove('on');
-      $('#done').textContent = '';
-      $('#wish').focus();
+    show.done = () => {
+      const b = Object.assign(document.createElement('button'), { type: 'button', textContent: t('another') });
+      b.onclick = () => {
+        $('#form').classList.remove('tied');
+        $('.seal').classList.remove('on');
+        say('done');
+        $('#wish').focus();
+      };
+      $('#done').replaceChildren(
+        Object.assign(document.createElement('span'), { className: 'big', textContent: LIVE ? t('yours', { n }) : t('practiceUp') }),
+        t('gold'),
+        b,
+      );
     };
-    $('#done').replaceChildren(
-      Object.assign(document.createElement('span'), {
-        className: 'big',
-        textContent: LIVE ? `Ribbon ${n} is yours` : 'Your practice ribbon is up',
-      }),
-      'It’s the gold one. Now don’t tell anyone.',
-      b,
-    );
+    show.done();
     $('#form').classList.add('tied');
     $('.seal').classList.add('on');
   };
@@ -551,7 +566,7 @@
     for (const [key, ms, note] of [
       ['connect', 900],
       ['pay', 1100],
-      ['wait', 2600, 'About 5 minutes in real life.'],
+      ['wait', 2600, () => t('practiceWait')],
       ['lock', 1200],
       ['tie', 900],
     ]) {
@@ -562,75 +577,80 @@
     practice.push({ wish, b: noise(24) });
     step('done');
     $('#wish').value = '';
-    await celebrate(drawPractice());
+    const n = drawPractice();
+    await celebrate(n);
+    return n;
   }
-  $('#form').onsubmit = async e => {
-    e.preventDefault();
-    $('#problem').textContent = $('#done').textContent = '';
-    const wish = $('#wish').value.trim(),
-      offer = +new FormData(e.target).get('offer');
-    if (!wish || room() < 0) return;
+  async function tie(wish, offer) {
+    // the whole wish, for the button and for agents. It shows its progress on the page and hands back the ribbon's number
+    say('problem');
+    say('done');
+    $('#form').classList.remove('tied');
+    $('.seal').classList.remove('on');
     busy(true);
     let at,
       stop = () => {};
     try {
-      if (!LIVE) await practise(wish);
-      else {
-        step((at = 'connect'));
-        const { shielded, from } = await connect(true);
-        if (N.swaps) {
-          step((at = 'pay'));
-          if (!job.hash) {
-            const q = await quote(from, shielded, offer);
-            keep({ at: Date.now(), q, hash: await sign(from, N.usdt, q.data) });
-          }
-          if (!job.paid) {
-            await paid(job);
-            job.paid = true;
-          }
-          step((at = 'wait'), ' ');
-          if (!job.here) {
-            stop = waiting((job.q.timeEstimate || 120) + 200); // NEAR's part, then the ZEC needs about three blocks before it can be spent
-            await arrive(job.q);
-            stop();
-            job.here = true;
-          }
-        } else {
-          await ready(from);
-          if (job.wish !== wish && !(+(await zec('zcash_getBalance')).spendable > 0.0002))
-            throw new Error(
-              'This wallet needs a little test ZEC. It’s free, from the link above, and takes a couple of minutes to arrive.',
-            );
+      if (!LIVE) return await practise(wish);
+      step((at = 'connect'));
+      const { shielded, from } = await connect(true);
+      if (N.swaps) {
+        step((at = 'pay'));
+        if (!job.hash) {
+          const q = await quote(from, shielded, offer);
+          keep({ at: Date.now(), q, hash: await sign(from, N.usdt, q.data) });
         }
-        step((at = 'lock'));
-        if (job.wish !== wish) {
-          const locked = await lock(wish);
-          outside(bytes(locked.slice(0, 112)));
-          await seal(shielded, wish, N.swaps ? job.q.amountOutFormatted : 0.0001);
-          Object.assign(job, { wish, locked });
+        if (!job.paid) {
+          await paid(job);
+          job.paid = true;
         }
-        step((at = 'tie'));
-        await hang(from, job.locked);
-        const mine = job.locked;
-        keep({});
-        step('done');
-        $('#wish').value = '';
-        if (N.swaps) $('#note').textContent = '';
-        const n = await until('', () => onTree(mine), 20000, 1500).catch(total);
-        await drawTree([n]);
-        await celebrate(n); // the public node can be a moment behind
+        step((at = 'wait'), () => ' ');
+        if (!job.here) {
+          stop = waiting((job.q.timeEstimate || 120) + 200); // NEAR's part, then the ZEC needs about three blocks before it can be spent
+          await arrive(job.q);
+          stop();
+          job.here = true;
+        }
+      } else {
+        await ready(from);
+        if (job.wish !== wish && !(+(await zec('zcash_getBalance')).spendable > 0.0002)) throw oops('eZecTest');
       }
+      step((at = 'lock'));
+      if (job.wish !== wish) {
+        const locked = await lock(wish);
+        outside(bytes(locked.slice(0, 112)));
+        await seal(shielded, wish, N.swaps ? job.q.amountOutFormatted : 0.0001);
+        Object.assign(job, { wish, locked });
+      }
+      step((at = 'tie'));
+      await hang(from, job.locked);
+      const mine = job.locked;
+      keep({});
+      step('done');
+      $('#wish').value = '';
+      if (N.swaps) say('note');
+      const n = await until('', () => onTree(mine), 20000, 1500).catch(total);
+      await drawTree([n]);
+      await celebrate(n); // the public node can be a moment behind
+      return n;
     } catch (x) {
       stop();
       mood('oops');
       if (x.undone && /pay|wait/.test(at)) keep({});
-      $('#problem').textContent =
-        (x.message || String(x)).replace(/[^.!?]$/, '$&.') + (job.hash ? ' Press the button to carry on. You won’t pay again.' : '');
+      const again = !!job.hash;
+      say('problem', () => [explain(x), again && t('carryOn')].filter(Boolean).join(lang === 'en' ? ' ' : ''));
+      throw x;
+    } finally {
+      busy(false);
     }
-    busy(false);
+  }
+  $('#form').onsubmit = e => {
+    e.preventDefault();
+    const wish = $('#wish').value.trim();
+    if (wish && room() >= 0) tie(wish, +new FormData(e.target).get('offer')).catch(() => {}); // the page has already said what went wrong
   };
   $('#read').onclick = async () => {
-    $('#problem').textContent = '';
+    say('problem');
     $('#read').disabled = true;
     try {
       let L;
@@ -639,61 +659,175 @@
         L = await read();
         await drawTree(L.map(w => w.number));
       } else L = practice.map(p => ({ wish: p.wish })).reverse();
-      $('#mine').replaceChildren(
-        ...L.map(w => {
-          const a = document.createElement('article'),
-            p = document.createElement('div'),
-            s = document.createElement('small');
-          p.textContent = w.wish;
-          s.textContent = w.number
-            ? `Ribbon ${w.number}, tied on ${day(w.at)}`
-            : 'Practice ribbon. It disappears when you close this page.';
-          a.append(p, s);
-          return a;
-        }),
-      );
-      if (!L.length)
-        $('#mine').textContent = LIVE
-          ? 'No wishes from this wallet yet. Tie one, and it will be waiting here.'
-          : 'Nothing here yet. Tie a practice wish first.';
+      show.mine = () => {
+        $('#mine').replaceChildren(
+          ...L.map(w => {
+            const a = document.createElement('article');
+            a.append(
+              Object.assign(document.createElement('div'), { textContent: w.wish }),
+              Object.assign(document.createElement('small'), {
+                textContent: w.number ? t('ribbonOn', { n: w.number, date: day(w.at) }) : t('practiceRibbon'),
+              }),
+            );
+            return a;
+          }),
+        );
+        if (!L.length) $('#mine').textContent = t(LIVE ? 'none' : 'nonePractice');
+      };
+      show.mine();
     } catch (x) {
       mood('oops');
-      $('#problem').textContent = x.message || String(x);
+      say('problem', () => explain(x));
     }
     $('#read').disabled = false;
   };
-  window.unsaid = { quote, arrive, lock, seal, hang, read, drawTree };
 
-  // --- what this network needs you to know
-  const link = (to, text) => `<a href="${to}"${to.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`,
-    NOIR = link('https://zknoir.com', 'NoirWallet');
+  // --- for agents: what the buttons do, in one call each. The wallet still asks before anything happens. AGENTS.md explains it
+  const agents = {
+    async wish(text, usdt = 5.2) {
+      const wish = String(text ?? '').trim();
+      if (!wish || utf.encode(wish).length > MAX) throw new Error(`A wish is between 1 and ${MAX} bytes long.`);
+      if (!(usdt > 0)) throw new Error('The offering is an amount of USDT, such as 5.2.');
+      if ($('#go').disabled) throw new Error('Another wish is still being tied. Wait for it to finish.');
+      $('#wish').value = wish;
+      try {
+        return { ribbon: await tie(wish, +usdt) };
+      } catch {
+        throw new Error($('#problem').textContent);
+      }
+    },
+    async wishes() {
+      if (!LIVE) return practice.map((p, i) => ({ number: i + 15, wish: p.wish }));
+      await connect();
+      return (await read()).map(({ number, at, wish }) => ({ number, at, wish }));
+    },
+    async tree() {
+      const n = LIVE ? await total() : 0;
+      return { network: NET, address: TREE, count: n, ribbons: await ribbons(Math.max(0, n - 200), n) };
+    },
+  };
+  window.unsaid = { ...agents, quote, arrive, lock, seal, hang, read, drawTree };
+  const cost = {
+    main: 'Uses real money: the offering leaves the wallet as USDT and comes back to it as private ZEC.',
+    test: 'Play money only.',
+    practice: 'Practice only: no wallet, no money, and nothing is saved.',
+  }[NET];
+  for (const [name, description, properties, required, run] of [
+    [
+      'tie_a_wish',
+      `Lock a secret wish and tie it to the public tree. Nobody else can read it, and it can't be taken down. ${cost}`,
+      {
+        wish: { type: 'string', description: 'The wish, up to 510 bytes' },
+        usdt: { type: 'number', description: 'The offering in USDT, 5.2 if left out. Only used on Mainnet' },
+      },
+      ['wish'],
+      i => agents.wish(i.wish, i.usdt),
+    ],
+    ['open_my_wishes', 'Open and read the wishes that this wallet tied before.', {}, [], () => agents.wishes()],
+    ['look_at_the_tree', 'List the locked ribbons on the tree. Needs no wallet.', {}, [], () => agents.tree()],
+  ])
+    try {
+      (document.modelContext || navigator.modelContext)?.registerTool({
+        name,
+        description,
+        inputSchema: { type: 'object', properties, required },
+        execute: async input => ({ content: [{ type: 'text', text: JSON.stringify(await run(input || {})) }] }),
+      });
+    } catch {} // the browser's own way in for agents (WebMCP), where it has one
+
+  // --- the guide, and what this network needs you to know
+  const link = (to, text) => `<a href="${to}"${to.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+  const links = () => ({
+    noir: link('https://zknoir.com', 'NoirWallet'),
+    getNoir: link('https://zknoir.com', t('getNoir')),
+    testZec: link('https://zcash-faucet.vercel.app', t('testZec')),
+    testBnb: link('https://www.bnbchain.org/en/testnet-faucet', t('testBnb')),
+    practice: link('?net=practice', t('tryPractice')),
+  });
+  const ICONS = [
+    '<path d="M9 9h30a3 3 0 0 1 3 3v20H6V12a3 3 0 0 1 3-3Z" fill="#fff3e4"/><path d="M10 13.500h28V29H10z" fill="#c22a2c"/><path d="M2 32h44l-3.500 7h-37z" fill="#ffb9ae"/><path d="M24 15.500c2.500 0 3.500 2.500 2.300 4 1.900-.6 4 .9 3.300 3.200-.8 2.200-3.400 2.200-4.300.7 0 1.900-2.200 3.300-4 1.900-1.700-1.500-.8-3.900 1-4.200-1.900-.2-3-2.600-1.700-4.200 1.200-1.500 3.400-.8 3.400 1.200" fill="#ffc65c"/>',
+    '<path d="M7 15c0-3 2-5 5-5h23c3 0 5 2 5 5v21c0 3-2 5-5 5H12c-3 0-5-2-5-5z" fill="#c22a2c"/><path d="M7 16h33v7H7z" fill="#8f1219"/><path d="M30 22h13v12H30a6 6 0 0 1 0-12z" fill="#ffc65c"/><circle cx="31.500" cy="28" r="2.400" fill="#33050d"/>',
+    '<path fill-rule="evenodd" d="M29 6a15 15 0 1 0 0 30 15 15 0 1 0 0-30zm-4 11h8v8h-8z" fill="#ffb9ae"/><path fill-rule="evenodd" d="M19 12a15 15 0 1 0 0 30 15 15 0 1 0 0-30zm-4 11h8v8h-8z" fill="#ffc65c"/><circle cx="19" cy="27" r="11.500" fill="none" stroke="#a35f0c" stroke-width="1.400"/>',
+  ];
+  show.guide = () => {
+    const W = WORDS[lang],
+      test = NET === 'test',
+      L = links();
+    $('#need').innerHTML = W[test ? 'needTest' : 'need']
+      .map(
+        ([b, p], i) => `<li><svg viewBox="0 0 48 48" aria-hidden="true">${ICONS[i]}</svg><div><b>${b}</b><p>${fill(p, L)}</p></div></li>`,
+      )
+      .join('');
+    $('#how').innerHTML = W[test ? 'howTest' : 'how'].map(([b, p]) => `<li><b>${b}</b><p>${p}</p></li>`).join('');
+    $('#seeAll').textContent = t(test ? 'seeAllTest' : 'seeAllText');
+    $('#faq').innerHTML = (test ? [W.costTest, ...W.faq.slice(2)] : W.faq)
+      .map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`)
+      .join('');
+  };
+  $('#nobody path').setAttribute('d', Scene.script(noise(32), 7, 17, 3));
   for (const a of document.querySelectorAll('.net a')) if (a.search === '?net=' + NET) a.setAttribute('aria-current', 'page');
-  if (NET === 'test') {
-    $('#note').innerHTML =
-      `Testnet: play money only, and no offering. Turn on Testnet Mode in ${NOIR}, then get a little free ${link('https://zcash-faucet.vercel.app', 'test ZEC')} and ${link('https://www.bnbchain.org/en/testnet-faucet', 'test BNB')}.`;
-    $('.tag .fine').textContent = 'Anyone can see that your wallet tied a ribbon, and when. Never what you wished for.';
+  $('.lang select').innerHTML = Object.entries(WORDS)
+    .map(([code, w]) => `<option value="${code}" lang="${code}">${w.name}</option>`)
+    .join('');
+  $('.lang select').onchange = e => {
+    lang = e.target.value;
+    try {
+      localStorage.setItem('unsaid-lang', lang);
+    } catch {}
+    paint();
+  };
+  function paint() {
+    document.documentElement.lang = lang;
+    document.title = t('title');
+    for (const e of document.querySelectorAll('[data-t]')) e.textContent = t(e.dataset.t);
+    for (const [where, attr, key] of [
+      ['#wish', 'placeholder', 'placeholder'],
+      ['#outside', 'aria-label', 'marks'],
+      ['#nobody', 'aria-label', 'marks'],
+      ['#life', 'aria-label', 'scene'],
+      ['.net', 'aria-label', 'netLabel'],
+      ['.lang select', 'aria-label', 'langLabel'],
+    ])
+      $(where).setAttribute(attr, t(key));
+    for (const [where, key] of [
+      ['#lucky title', 'tipCat'],
+      ['#cat title', 'tipKitten'],
+      ['#lantern title', 'tipLantern'],
+    ])
+      $(where).textContent = t(key);
+    document.querySelectorAll('.coin span').forEach((s, i) => (s.textContent = WORDS[lang].coins[i]));
+    $('.lang span').textContent = t('short');
+    $('.lang select').value = lang;
+    for (const again of Object.values(show)) again();
+    room();
   }
+  say('agents', () => t('agents', { link: link('AGENTS.md', t('agentsLink')) }), true);
+  say('fine', () => t(NET === 'test' ? 'fineTest' : 'fine'));
+  if (NET === 'test') say('note', () => t('noteTest', links()), true);
   if (!LIVE) {
-    $('#note').textContent = 'Practice tree: no wallet, no money, and nothing is saved.';
+    say('note', () => t('notePractice'));
     drawPractice();
   } else {
-    $('#where').innerHTML =
-      `The tree lives on ${N.name}, where nobody can change it. ${link(`${N.scan}/address/${TREE}`, 'See it on BscScan')}.`;
+    say(
+      'where',
+      () => t('where', { chain: t(NET === 'test' ? 'chainTest' : 'chainMain'), link: link(`${N.scan}/address/${TREE}`, t('seeIt')) }),
+      true,
+    );
     setTimeout(() => {
       if (window.noirwallet) $('#lantern').classList.add('lit');
-      else if (NET === 'main')
-        $('#note').innerHTML = `You’ll need ${NOIR} in Chrome on a computer. No wallet? ${link('?net=practice', 'Try a practice wish')}.`;
+      else if (NET === 'main' && !job.hash) say('note', () => t('noWallet', links()), true);
     }, 900); // wallets arrive a moment after the page
     try {
       const j = JSON.parse(localStorage.getItem(SAVED));
       if (j && Date.now() - j.at < 864e5) {
         keep(j);
-        $('#note').textContent = 'You’ve already paid for a wish. Write it here and tie it. You won’t pay again.';
+        say('note', () => t('notePaid'));
       }
     } catch {}
     drawTree().catch(x => {
       bloom(0);
-      $('#count').textContent = x.message === unplanted ? unplanted : 'Can’t reach BNB Chain right now, so the ribbons are missing.';
+      say('count', () => t(x.key === 'unplanted' ? 'unplanted' : 'offline'));
     });
   }
+  paint();
 })();

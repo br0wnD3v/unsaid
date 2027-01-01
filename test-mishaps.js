@@ -57,6 +57,7 @@ function world(S) {
           if (p.to.toLowerCase() === USDT) {
             if (once('rejectPay')) no();
             did('pay');
+            window.PAID = Number(BigInt('0x' + p.data.slice(-64)) / 10n ** 16n) / 100;
             return '0xpay' + saved.log.length;
           }
           if (once('rejectTie')) no();
@@ -75,6 +76,7 @@ function world(S) {
       })[method](),
   };
   if (!S.noWallet) window.noirwallet = { zcash, ethereum };
+  Object.defineProperty(navigator, 'languages', { get: () => S.speaks || ['en-US', 'en'] });
   window.UNSAID_TEST = { tree: '0x' + '22'.repeat(20) };
   const real = window.fetch,
     json = (b, status = 200) => new Response(JSON.stringify(b), { status });
@@ -124,8 +126,23 @@ function world(S) {
 }
 const press = (wish = '平安', clicks = 1) =>
   `(async()=>{const w=document.querySelector('#wish'),g=document.querySelector('#go');if(!w.value){w.value=${JSON.stringify(wish)};w.dispatchEvent(new Event('input'))}for(let i=0;i<${clicks};i++)g.click();await new Promise(r=>{const k=()=>g.disabled?requestAnimationFrame(k):r();k()})})()`;
-const look = `({net:document.documentElement.dataset.net,on:document.querySelector('.net [aria-current]')?.textContent,steps:document.querySelectorAll('#steps li').length,elsewhere:window.ELSEWHERE,offering:document.querySelector('.coins').offsetHeight>0,did:WORLD.log.join(' '),ribbons:WORLD.ribbons.length-1,says:document.querySelector('#problem').textContent,done:document.querySelector('#done').innerText,box:document.querySelector('#wish').value,note:document.querySelector('#note').textContent,count:document.querySelector('#count').textContent,drawn:document.querySelectorAll('#ribbons > *').length})`;
+const look = `({lang:document.documentElement.lang,text:document.body.innerText,guide:[...document.querySelectorAll('#need li,#how li')].length,links:[...document.querySelectorAll('.guide a')].map(a=>a.hostname).join(' '),net:document.documentElement.dataset.net,on:document.querySelector('.net [aria-current]')?.textContent,steps:document.querySelectorAll('#steps li').length,elsewhere:window.ELSEWHERE,offering:document.querySelector('.coins').offsetHeight>0,did:WORLD.log.join(' '),ribbons:WORLD.ribbons.length-1,says:document.querySelector('#problem').textContent,done:document.querySelector('#done').innerText,box:document.querySelector('#wish').value,note:document.querySelector('#note').textContent,count:document.querySelector('#count').textContent,drawn:document.querySelectorAll('#ribbons > *').length})`;
 const FULL = 'pay seal tie';
+// English words that belong in the Chinese page too: names, coins, and the wallet's own menu, which is in English
+const NAMES = /Unsaid|English|AI|NoirWallet|Chrome|USDT|BNB|Chain|ZEC|BscScan|NEAR|Developer Settings|Settings|Testnet Mode/g,
+  leftover = text => /[A-Za-z]{2,}/.test(text.replace(NAMES, ''));
+// every sentence exists in every language, with the same blanks to fill in
+const WORDS = require('./words.js'),
+  shape = (o, at = '') =>
+    Object.entries(o).flatMap(([k, v]) =>
+      typeof v === 'string' ? `${at}${k} ${(v.match(/\{\w+\}/g) || []).sort()}` : shape(v, `${at}${k}.`),
+    );
+for (const l in WORDS) {
+  const odd = shape(WORDS[l])
+    .filter(x => !shape(WORDS.en).includes(x))
+    .concat(shape(WORDS.en).filter(x => !shape(WORDS[l]).includes(x)));
+  if (odd.length) throw new Error(`words.js: ${l} doesn’t match English: ${odd.slice(0, 5).join(' | ')}`);
+}
 
 const CASES = {
   'a normal wish: paid once, sealed once, tied once': [
@@ -136,6 +153,93 @@ const CASES = {
     },
   ],
   'the ZEC is small, and the wallet sets a fee aside from it: carries on': [{ small: 1 }, async t => (await t.go()).did === FULL],
+  // the guide and the three languages
+  'the guide says what you need and how it works, with links to the wallet': [
+    {},
+    async t => {
+      const s = await t.see();
+      return s.lang === 'en' && s.guide === 8 && /zknoir/.test(s.links) && /What you need/.test(s.text) && /5\.20 USDT/.test(s.text);
+    },
+  ],
+  'on Testnet the guide is about free money, and never asks for an offering': [
+    { net: 'test', wallet: 'utest1me' },
+    async t => {
+      const s = await t.see();
+      return s.guide === 6 && /zcash-faucet/.test(s.links) && /bnbchain/.test(s.links) && !/5\.20/.test(s.text);
+    },
+  ],
+  'a browser in Simplified Chinese gets Simplified, with no English left over': [
+    { speaks: ['zh-CN', 'zh', 'en'] },
+    async t => {
+      const s = await t.see();
+      return s.lang === 'zh-Hans' && /有些话/.test(s.text) && !leftover(s.text);
+    },
+  ],
+  'a browser in Taiwan or Hong Kong gets Traditional, with no English left over': [
+    { speaks: ['zh-HK', 'en'], net: 'test', wallet: 'utest1me' },
+    async t => {
+      const s = await t.see();
+      return s.lang === 'zh-Hant' && /有些話/.test(s.text) && !leftover(s.text);
+    },
+  ],
+  'a browser in a language we don’t have gets English': [{ speaks: ['fr-FR', 'de'] }, async t => (await t.see()).lang === 'en'],
+  'you switch language after a mistake: your wish stays, the message follows, and it is remembered': [
+    { usdt: '1000000000000000000' },
+    async t => {
+      const a = await t.go(),
+        pick = l => `(()=>{const s=document.querySelector('.lang select');s.value='${l}';s.dispatchEvent(new Event('change'))})()`;
+      await t.ev(pick('zh-Hant'));
+      const b = await t.see();
+      await t.reload({});
+      const c = await t.see();
+      return /needs 5\.20/.test(a.says) && b.box === '平安' && /需要 5\.20 USDT/.test(b.says) && !b.did && c.lang === 'zh-Hant';
+    },
+  ],
+  'a whole wish in Chinese, from the first step to the finish': [
+    { speaks: ['zh-CN'] },
+    async t => {
+      const s = await t.go();
+      return s.did === FULL && /第 2 条丝带是你的/.test(s.done) && !leftover(s.text);
+    },
+  ],
+
+  // agents, calling the page instead of clicking it
+  'an agent ties a wish in one call, with any amount it likes': [
+    {},
+    async t => {
+      const r = await t.ev(`unsaid.wish('平安', 7)`),
+        s = await t.see();
+      return r.ribbon === 2 && s.did === FULL && (await t.ev('PAID')) === 7;
+    },
+  ],
+  'an agent is told why it failed, and calling again never pays twice': [
+    { rejectSeal: 1 },
+    async t => {
+      const a = await t.ev(`unsaid.wish('平安').catch(e=>e.message)`),
+        b = await t.ev(`unsaid.wish('平安')`);
+      return /said no.*won’t pay again/.test(a) && b.ribbon === 2 && (await t.see()).did === FULL;
+    },
+  ],
+  'an agent opens its wishes and reads the tree': [
+    {},
+    async t => {
+      await t.ev(`unsaid.wish('first')`);
+      await t.ev(`unsaid.wish('second')`);
+      const mine = await t.ev(`unsaid.wishes()`),
+        tree = await t.ev(`unsaid.tree()`);
+      return mine.map(w => w.wish).join() === 'second,first' && tree.count === 3 && tree.ribbons.length === 3 && tree.network === 'main';
+    },
+  ],
+  'an agent can read the tree with no wallet, and a silly request costs nothing': [
+    { noWallet: 1 },
+    async t => {
+      const tree = await t.ev(`unsaid.tree()`),
+        empty = await t.ev(`unsaid.wish(' ').catch(e=>e.message)`),
+        free = await t.ev(`unsaid.wish('x', -5).catch(e=>e.message)`);
+      return tree.count === 1 && /between 1 and 510/.test(empty) && /amount of USDT/.test(free) && !(await t.see()).did;
+    },
+  ],
+
   // the switch between the two networks
   'Mainnet is where you start, and the switch says so': [
     {},
@@ -255,7 +359,7 @@ const CASES = {
     async t => {
       const a = await t.go(),
         b = await t.go();
-      return !a.did && /rejected/.test(a.says) && b.did === FULL;
+      return !a.did && /said no/.test(a.says) && b.did === FULL;
     },
   ],
   'BNB Chain refuses the payment: no money moved, so trying again pays': [

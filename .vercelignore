@@ -1,8 +1,10 @@
 # the site is only the files below; everything else stays out of the deployment
 /*
 !/index.html
+!/AGENTS.md
 !/style.css
 !/app.js
+!/words.js
 !/scene.js
 !/cats.js
 !/fonts

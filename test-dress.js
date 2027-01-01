@@ -100,7 +100,7 @@ const t0 = Date.now(),
     await approve(b, ['Connect', 'Switch', 'Reject'], async () => !(await busy()), 40000);
     must(
       b.windows.some(w => /5\.2 USDT/.test(w)) &&
-        /reject/i.test(await says()) &&
+        /said no/.test(await says()) &&
         (await usdt(me)) === 20n * 10n ** 18n &&
         !(await p.ev(`localStorage.getItem('unsaid-main')`)),
       `after pressing Reject nothing was paid, and it says: “${await says()}”`,
